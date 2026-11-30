@@ -1281,11 +1281,12 @@
     // =========================================================================
     // 4B. MODULE 1B: TIKET (TICKETS DEL TURNO, SUMA TOTAL Y ELIMINAR ADMIN)
     // =========================================================================
-    var tiketDate = TODAY;
+    var tiketFrom = TODAY;
+    var tiketTo = TODAY;
 
     function renderTiket(root) {
       var isAdmin = currentUser && (currentUser.rol === 'Administrador' || currentUser.username === 'admin');
-      var turnSales = state.sales.filter(function (s) { return s.fecha === tiketDate; });
+      var turnSales = state.sales.filter(function (s) { return (!tiketFrom || s.fecha >= tiketFrom) && (!tiketTo || s.fecha <= tiketTo); });
 
       var totalTurno = 0;
       var totalEf = 0;
@@ -1303,17 +1304,13 @@
       root.innerHTML = '<div class="flex flex-col gap-4">' +
         '<div class="card flex justify-between items-center flex-wrap gap-3">' +
           '<div>' +
-            '<h3 class="text-base font-bold text-gold">Tickets Vendidos en el Turno</h3>' +
-            '<p class="text-xs text-muted">' + (isAdmin ? 'Selecciona cualquier fecha en el calendario para ver recibos anteriores. Solo se pueden eliminar tickets del turno abierto de hoy (' + TODAY + ').' : 'Selecciona cualquier fecha en el calendario para ver recibos anteriores.') + '</p>' +
+            '<h3 class="text-base font-bold text-gold">Tickets Vendidos &amp; Rango de Fechas</h3>' +
+            '<p class="text-xs text-muted">' + (isAdmin ? 'Selecciona el rango DESDE y HASTA para ver recibos. Solo se pueden eliminar tickets del turno abierto de hoy (' + TODAY + ').' : 'Selecciona el rango DESDE y HASTA para ver recibos.') + '</p>' +
           '</div>' +
-          '<div class="flex items-center gap-2 flex-wrap">' +
-            '<button type="button" data-action="tiket-prev-day" class="btn btn-dark btn-sm" title="Día Anterior">&#9664; Ayer</button>' +
-            '<div class="flex items-center gap-1">' +
-              '<label class="lbl mb-0">Fecha:</label>' +
-              '<input type="date" id="tiket-date-inp" value="' + tiketDate + '" style="width:165px;" />' +
-            '</div>' +
-            '<button type="button" data-action="tiket-next-day" class="btn btn-dark btn-sm" title="Día Siguiente">Sig. &#9654;</button>' +
-            (tiketDate !== TODAY ? '<button type="button" data-action="tiket-today" class="btn btn-out-gold btn-sm">Hoy</button>' : '') +
+          '<div class="flex items-center gap-3 flex-wrap">' +
+            '<div><label class="lbl">DESDE</label><input type="date" id="tiket-from" value="' + tiketFrom + '" style="width:155px;" /></div>' +
+            '<div><label class="lbl">HASTA</label><input type="date" id="tiket-to" value="' + tiketTo + '" style="width:155px;" /></div>' +
+            '<button type="button" data-action="tiket-today-all" class="btn btn-out-gold btn-sm" style="align-self:flex-end;">Hoy</button>' +
           '</div>' +
         '</div>' +
 
@@ -1339,7 +1336,7 @@
 
         '<div class="card">' +
           '<div class="flex justify-between items-center mb-3">' +
-            '<h4 class="text-sm font-bold text-gold">Listado de Tickets (' + tiketDate + ')</h4>' +
+            '<h4 class="text-sm font-bold text-gold">Listado de Tickets (Del ' + tiketFrom + ' al ' + tiketTo + ')</h4>' +
             '<span class="badge ' + (isAdmin ? 'b-gold' : 'b-dim') + '">' + (isAdmin ? 'Perfil: Administrador' : 'Perfil: Solo Lectura') + '</span>' +
           '</div>' +
           (turnSales.length === 0
@@ -2594,9 +2591,7 @@
       if (act === 'serv-del') { state.services = state.services.filter(function (s) { return s.id !== id; }); saveState(); renderActiveModule(); return; }
 
       // Tiket Calendar Navigation Actions
-      if (act === 'tiket-prev-day') { tiketDate = shiftISODate(tiketDate, -1); renderActiveModule(); return; }
-      if (act === 'tiket-next-day') { tiketDate = shiftISODate(tiketDate, 1); renderActiveModule(); return; }
-      if (act === 'tiket-today') { tiketDate = TODAY; renderActiveModule(); return; }
+      if (act === 'tiket-today-all') { tiketFrom = TODAY; tiketTo = TODAY; renderActiveModule(); return; }
 
       // Tiket Actions (Admin Only Delete for Today's Open Shift)
       if (act === 'tiket-del') {
@@ -2951,7 +2946,7 @@
         var screen = document.getElementById('num-pad-screen');
         if (screen) screen.textContent = e.target.value || '0';
       }
-      if (id === 'tiket-date-inp') { if (e.target.value) { tiketDate = e.target.value; renderActiveModule(); var tel = document.getElementById('tiket-date-inp'); if (tel) tel.focus(); } return; }
+      if (false) { if (e.target.value) { tiketDate = e.target.value; renderActiveModule(); var tel = document.getElementById('tiket-date-inp'); if (tel) tel.focus(); } return; }
       if (id === 'dash-date-inp') { if (e.target.value) { dashDate = e.target.value; renderActiveModule(); var el = document.getElementById('dash-date-inp'); if (el) el.focus(); } return; }
       if (id === 'pos-search-inp') { posSearch = e.target.value; posPage = 1; renderActiveModule(); var el = document.getElementById('pos-search-inp'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } return; }
       if (id === 'pos-client-txt') { posClientWalkin = e.target.value; return; }
@@ -2983,7 +2978,7 @@
       var id = e.target.id;
       if (id === 'pos-barber') { posBarberId = e.target.value; return; }
       if (id === 'pos-client-sel') { posClientSel = e.target.value; return; }
-      if (id === 'tiket-date-inp') { tiketDate = e.target.value || TODAY; renderActiveModule(); return; }
+      if (false) { tiketDate = e.target.value || TODAY; renderActiveModule(); return; }
       if (id === 'dash-date-inp') { dashDate = e.target.value || TODAY; repFrom = dashDate; repTo = dashDate; renderActiveModule(); return; }
       if (id === 'rep-from') { repFrom = e.target.value; renderActiveModule(); return; }
       if (id === 'rep-to') { repTo = e.target.value; renderActiveModule(); return; }
