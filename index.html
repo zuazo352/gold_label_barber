@@ -951,7 +951,8 @@
     var posPayMethod = 'Efectivo';
     var posCashReceived = '';
 
-    var dashDate = TODAY;
+    var dashFrom = TODAY;
+    var dashTo = TODAY;
     var repFrom = TODAY;
     var repTo = TODAY;
     var repPay = 'Todos';
@@ -1393,9 +1394,9 @@
     // 5. MODULE 2: DASHBOARD
     // =========================================================================
     function renderDashboard(root) {
-      // 1. Daily KPIs (for dashDate)
-      var daySales = state.sales.filter(function (s) { return s.fecha === dashDate; });
-      var dayAdv = state.advances.filter(function (a) { return a.fecha === dashDate; });
+      // 1. Financial Summary KPIs (for dashFrom to dashTo range)
+      var daySales = state.sales.filter(function (s) { return (!dashFrom || s.fecha >= dashFrom) && (!dashTo || s.fecha <= dashTo); });
+      var dayAdv = state.advances.filter(function (a) { return (!dashFrom || a.fecha >= dashFrom) && (!dashTo || a.fecha <= dashTo); });
 
       var totalVendido = 0;
       var ingServicios = 0;
@@ -1437,14 +1438,16 @@
       });
 
       root.innerHTML = '<div class="flex flex-col gap-4">' +
-        // --- SECTION A: RESUMEN FINANCIERO DEL DÍA ---
-        '<div class="card flex justify-between items-center flex-wrap gap-2">' +
-          '<div><h3 class="text-base font-bold text-gold">Resumen Financiero del Día</h3><p class="text-xs text-muted">Indicadores en tiempo real en Pesos Dominicanos (RD$)</p></div>' +
-          '<div class="flex items-center gap-2 flex-wrap">' +
-            '<button type="button" data-action="dash-prev-day" class="btn btn-dark btn-sm" title="Día Anterior">&#9664; Ayer</button>' +
-            '<div class="flex items-center gap-1"><label class="lbl mb-0">Fecha:</label><input type="date" id="dash-date-inp" value="' + dashDate + '" style="width:165px;" /></div>' +
-            '<button type="button" data-action="dash-next-day" class="btn btn-dark btn-sm" title="Día Siguiente">Sig. &#9654;</button>' +
-            (dashDate !== TODAY ? '<button type="button" data-action="dash-today" class="btn btn-out-gold btn-sm">Hoy</button>' : '') +
+        // --- SECTION A: RESUMEN FINANCIERO ---
+        '<div class="card flex justify-between items-center flex-wrap gap-3">' +
+          '<div>' +
+            '<h3 class="text-base font-bold text-gold">Resumen Financiero &amp; Rango de Fechas</h3>' +
+            '<p class="text-xs text-muted">Selecciona el rango DESDE y HASTA para consultar los indicadores en RD$ (Del ' + dashFrom + ' al ' + dashTo + ')</p>' +
+          '</div>' +
+          '<div class="flex items-center gap-3 flex-wrap">' +
+            '<div><label class="lbl">DESDE</label><input type="date" id="dash-from" value="' + dashFrom + '" style="width:155px;" /></div>' +
+            '<div><label class="lbl">HASTA</label><input type="date" id="dash-to" value="' + dashTo + '" style="width:155px;" /></div>' +
+            '<button type="button" data-action="dash-today" class="btn btn-out-gold btn-sm" style="align-self:flex-end;">Hoy</button>' +
           '</div>' +
         '</div>' +
 
@@ -1465,7 +1468,7 @@
           '</div>' +
 
           '<div class="card">' +
-            '<h4 class="text-sm font-bold text-gold mb-3">Top Barberos del Día</h4>' +
+            '<h4 class="text-sm font-bold text-gold mb-3">Top Barberos del Período</h4>' +
             (topBarbers.length === 0 ? '<p class="text-xs text-muted">Sin ventas registradas en esta fecha.</p>' :
             topBarbers.map(function (tb, i) {
               return '<div class="subcard flex justify-between items-center mb-2"><span class="text-xs font-bold">#' + (i + 1) + ' ' + esc(tb.nombre) + '</span><span class="badge b-gold">' + rd(tb.total) + '</span></div>';
@@ -2638,9 +2641,7 @@
       if (act === 'print-low-stock') { printLowStockReceipt(); return; }
 
       // Reportes (print-sale retained, csv removed)
-      if (act === 'dash-prev-day') { dashDate = shiftISODate(dashDate, -1); repFrom = dashDate; repTo = dashDate; renderActiveModule(); return; }
-      if (act === 'dash-next-day') { dashDate = shiftISODate(dashDate, 1); repFrom = dashDate; repTo = dashDate; renderActiveModule(); return; }
-      if (act === 'dash-today') { dashDate = TODAY; repFrom = TODAY; repTo = TODAY; renderActiveModule(); return; }
+      if (act === 'dash-today') { dashFrom = TODAY; dashTo = TODAY; repFrom = TODAY; repTo = TODAY; renderActiveModule(); return; }
       if (act === 'print-sale') { printSaleDirect(id); return; }
       if (act === 'rep-csv') {
         var rows = state.sales.filter(function (s) {
@@ -2961,7 +2962,7 @@
         if (screen) screen.textContent = e.target.value || '0';
       }
       
-      if (id === 'dash-date-inp') { if (e.target.value) { dashDate = e.target.value; renderActiveModule(); var el = document.getElementById('dash-date-inp'); if (el) el.focus(); } return; }
+      
       if (id === 'pos-search-inp') { posSearch = e.target.value; posPage = 1; renderActiveModule(); var el = document.getElementById('pos-search-inp'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } return; }
       if (id === 'pos-client-txt') { posClientWalkin = e.target.value; return; }
       if (id === 'pos-cash-inp') {
@@ -2994,7 +2995,8 @@
       if (id === 'pos-client-sel') { posClientSel = e.target.value; return; }
       if (id === 'tiket-from') { tiketFrom = e.target.value || TODAY; renderActiveModule(); return; }
       if (id === 'tiket-to') { tiketTo = e.target.value || TODAY; renderActiveModule(); return; }
-      if (id === 'dash-date-inp') { dashDate = e.target.value || TODAY; repFrom = dashDate; repTo = dashDate; renderActiveModule(); return; }
+      if (id === 'dash-from') { dashFrom = e.target.value || TODAY; repFrom = dashFrom; renderActiveModule(); return; }
+      if (id === 'dash-to') { dashTo = e.target.value || TODAY; repTo = dashTo; renderActiveModule(); return; }
       if (id === 'rep-from') { repFrom = e.target.value; renderActiveModule(); return; }
       if (id === 'rep-to') { repTo = e.target.value; renderActiveModule(); return; }
       if (id === 'rep-pay') { repPay = e.target.value; renderActiveModule(); return; }
