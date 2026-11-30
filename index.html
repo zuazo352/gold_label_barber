@@ -403,21 +403,10 @@
       padding-right: 6px;
       align-content: start;
     }
-    .pos-catalog-scroll::-webkit-scrollbar {
-      width: 8px;
-    }
-    .pos-catalog-scroll::-webkit-scrollbar-track {
-      background: #0b0d12;
-      border-radius: 999px;
-    }
-    .pos-catalog-scroll::-webkit-scrollbar-thumb {
-      background: rgba(212, 175, 55, 0.55);
-      border-radius: 999px;
-      border: 1px solid #0b0d12;
-    }
-    .pos-catalog-scroll::-webkit-scrollbar-thumb:hover {
-      background: var(--gold-hi);
-    }
+    .pos-catalog-scroll::-webkit-scrollbar { width: 8px; }
+    .pos-catalog-scroll::-webkit-scrollbar-track { background: #0b0d12; border-radius: 999px; }
+    .pos-catalog-scroll::-webkit-scrollbar-thumb { background: rgba(212, 175, 55, 0.55); border-radius: 999px; border: 1px solid #0b0d12; }
+    .pos-catalog-scroll::-webkit-scrollbar-thumb:hover { background: var(--gold-hi); }
     .pos-checkout-sticky {
       position: sticky;
       top: 14px;
@@ -426,13 +415,8 @@
       overflow-y: auto;
     }
     @media (max-width: 1120px) {
-      .pos-catalog-scroll {
-        max-height: 540px;
-      }
-      .pos-checkout-sticky {
-        position: static;
-        max-height: none;
-      }
+      .pos-catalog-scroll { max-height: 540px; }
+      .pos-checkout-sticky { position: static; max-height: none; }
     }
 
     /* =====================================================================
@@ -744,6 +728,13 @@
       return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     }
     var TODAY = todayISO();
+    function shiftISODate(isoStr, deltaDays) {
+      var parts = (isoStr || TODAY).split('-');
+      var d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+      d.setDate(d.getDate() + deltaDays);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
 
     function rd(n) {
       return 'RD$ ' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -785,11 +776,10 @@
     var MODULES = [
       { id: 'ventas', label: 'Ventas POS', sub: 'Punto de Venta táctil y ticket térmico 80mm' },
       { id: 'tiket', label: 'Tiket', sub: 'Tickets vendidos en el turno, suma total y control administrativo' },
-      { id: 'dashboard', label: 'Dashboard', sub: 'KPIs financieros en RD$, ingresos y rendimiento' },
+      { id: 'dashboard', label: 'Dashboard', sub: 'KPIs financieros en RD$, reportes por rango de fechas, reimpresión 80mm y CSV' },
       { id: 'clientes', label: 'Clientes', sub: 'Directorio de clientes, historial y notas' },
       { id: 'productos', label: 'Productos', sub: 'Categorías, imágenes, márgenes y ajuste rápido de stock' },
       { id: 'servicios', label: 'Servicios', sub: 'Catálogo de cortes, barba y combos con imágenes' },
-      { id: 'reportes', label: 'Reportes', sub: 'Filtro de ventas, reimpresión 80mm y exportación CSV' },
       { id: 'barberos', label: 'Barberos', sub: 'Staff y adelantos de sueldo con recibo 80mm para firma' },
       { id: 'reporte_barberos', label: 'Reporte de Barberos', sub: 'Desglose de ventas, comisiones y tickets individuales 80mm' },
       { id: 'personal', label: 'Registro de Personal', sub: 'Empleados de tienda, sueldos base y turnos' },
@@ -955,6 +945,9 @@
     var posCashReceived = '';
 
     var dashDate = TODAY;
+    var repFrom = TODAY;
+    var repTo = TODAY;
+    var repPay = 'Todos';
     var clientSearch = '';
     var editClientId = null;
 
@@ -966,9 +959,7 @@
     var editServId = null;
     var tempServImg = '';
 
-    var repFrom = TODAY;
-    var repTo = TODAY;
-    var repPay = 'Todos';
+    
 
     var editBarberId = null;
     var advBarberPreset = '';
@@ -1085,7 +1076,7 @@
         case 'clientes': renderClientes(root); break;
         case 'productos': renderProductos(root); break;
         case 'servicios': renderServicios(root); break;
-        case 'reportes': renderReportes(root); break;
+        
         case 'barberos': renderBarberos(root); break;
         case 'reporte_barberos': renderReporteBarberos(root); break;
         case 'personal': renderPersonal(root); break;
@@ -1201,15 +1192,24 @@
       var activeBarbers = state.barbers.filter(function (b) { return b.activo !== false; });
       if (!posBarberId && activeBarbers[0]) posBarberId = activeBarbers[0].id;
 
+      var lowStockList = state.products.filter(function(p) { return (Number(p.stock) || 0) <= (Number(p.stockMin) !== undefined ? Number(p.stockMin) : 5); });
+      var lowStockBadge = lowStockList.length > 0
+        ? '<button type="button" data-action="print-low-stock" class="btn btn-red btn-xs">&#9888; Alerta Stock Bajo (' + lowStockList.length + ') - Imprimir Recibo</button>'
+        : '<span class="badge b-green">&#10003; Inventario Óptimo</span>';
+
       root.innerHTML = '<div class="grid grid-pos">' +
         '<div class="flex flex-col gap-3">' +
           '<div class="card">' +
-            '<div class="flex justify-between items-center gap-2 flex-wrap">' +
-              '<div class="flex gap-1">' +
+            '<div class="flex justify-between items-center gap-2 flex-wrap mb-2">' +
+              '<div class="flex gap-1 items-center">' +
                 '<button type="button" data-action="pos-tab" data-tab="todos" class="btn btn-sm ' + (posTab === 'todos' ? 'btn-gold' : 'btn-dark') + '">Todos</button>' +
                 '<button type="button" data-action="pos-tab" data-tab="servicios" class="btn btn-sm ' + (posTab === 'servicios' ? 'btn-gold' : 'btn-dark') + '">Servicios</button>' +
                 '<button type="button" data-action="pos-tab" data-tab="productos" class="btn btn-sm ' + (posTab === 'productos' ? 'btn-gold' : 'btn-dark') + '">Productos</button>' +
               '</div>' +
+              '<div>' + lowStockBadge + '</div>' +
+            '</div>' +
+            '<div class="flex justify-between items-center gap-2 flex-wrap">' +
+              '<div class="text-xs text-muted">Filtra catálogo o busca artículos</div>' +
               '<input type="search" id="pos-search-inp" value="' + esc(posSearch) + '" placeholder="Buscar corte, barba o producto..." style="max-width:250px;" />' +
             '</div>' +
             catBar +
@@ -1304,11 +1304,16 @@
         '<div class="card flex justify-between items-center flex-wrap gap-3">' +
           '<div>' +
             '<h3 class="text-base font-bold text-gold">Tickets Vendidos en el Turno</h3>' +
-            '<p class="text-xs text-muted">' + (isAdmin ? 'Modo Administrador: Puedes ver, reimprimir y eliminar tickets (restaura stock automáticamente).' : 'Modo Consulta: Puedes ver y reimprimir tickets del turno.') + '</p>' +
+            '<p class="text-xs text-muted">' + (isAdmin ? 'Selecciona cualquier fecha en el calendario para ver recibos anteriores. Solo se pueden eliminar tickets del turno abierto de hoy (' + TODAY + ').' : 'Selecciona cualquier fecha en el calendario para ver recibos anteriores.') + '</p>' +
           '</div>' +
-          '<div class="flex items-center gap-2">' +
-            '<label class="lbl mb-0">Fecha del Turno:</label>' +
-            '<input type="date" id="tiket-date-inp" value="' + tiketDate + '" style="width:170px;" />' +
+          '<div class="flex items-center gap-2 flex-wrap">' +
+            '<button type="button" data-action="tiket-prev-day" class="btn btn-dark btn-sm" title="Día Anterior">&#9664; Ayer</button>' +
+            '<div class="flex items-center gap-1">' +
+              '<label class="lbl mb-0">Fecha:</label>' +
+              '<input type="date" id="tiket-date-inp" value="' + tiketDate + '" style="width:165px;" />' +
+            '</div>' +
+            '<button type="button" data-action="tiket-next-day" class="btn btn-dark btn-sm" title="Día Siguiente">Sig. &#9654;</button>' +
+            (tiketDate !== TODAY ? '<button type="button" data-action="tiket-today" class="btn btn-out-gold btn-sm">Hoy</button>' : '') +
           '</div>' +
         '</div>' +
 
@@ -1353,7 +1358,8 @@
                 var itemsSummary = (s.items || []).map(function (it) {
                   return it.cantidad + 'x ' + esc(it.nombre);
                 }).join(', ');
-                var delBtn = isAdmin
+                var canCancelToday = s.fecha === TODAY;
+        var delBtn = (isAdmin && canCancelToday)
                   ? ' <button type="button" data-action="tiket-del" data-id="' + esc(s.id) + '" class="btn btn-red btn-xs">Eliminar</button>'
                   : '';
                 return '<tr>' +
@@ -1383,6 +1389,7 @@
     // 5. MODULE 2: DASHBOARD
     // =========================================================================
     function renderDashboard(root) {
+      // 1. Daily KPIs (for dashDate)
       var daySales = state.sales.filter(function (s) { return s.fecha === dashDate; });
       var dayAdv = state.advances.filter(function (a) { return a.fecha === dashDate; });
 
@@ -1410,10 +1417,31 @@
         return { nombre: name, total: byBarber[name] };
       }).sort(function (a, b) { return b.total - a.total; });
 
+      // 2. Historical Reports Filter (from Reportes module: repFrom, repTo, repPay)
+      var filtered = state.sales.filter(function (s) {
+        var inRange = (!repFrom || s.fecha >= repFrom) && (!repTo || s.fecha <= repTo);
+        var inPay = repPay === 'Todos' || s.metodoPago === repPay;
+        return inRange && inPay;
+      });
+      var sumTotal = filtered.reduce(function (sum, s) { return sum + (Number(s.total) || 0); }, 0);
+      var sumEf = 0, sumTar = 0, sumTra = 0;
+      filtered.forEach(function (s) {
+        var t = Number(s.total) || 0;
+        if (s.metodoPago === 'Tarjeta') sumTar += t;
+        else if (s.metodoPago === 'Transferencia') sumTra += t;
+        else sumEf += t;
+      });
+
       root.innerHTML = '<div class="flex flex-col gap-4">' +
+        // --- SECTION A: RESUMEN FINANCIERO DEL DÍA ---
         '<div class="card flex justify-between items-center flex-wrap gap-2">' +
           '<div><h3 class="text-base font-bold text-gold">Resumen Financiero del Día</h3><p class="text-xs text-muted">Indicadores en tiempo real en Pesos Dominicanos (RD$)</p></div>' +
-          '<div class="flex items-center gap-2"><label class="lbl mb-0">Fecha:</label><input type="date" id="dash-date-inp" value="' + dashDate + '" style="width:170px;" /></div>' +
+          '<div class="flex items-center gap-2 flex-wrap">' +
+            '<button type="button" data-action="dash-prev-day" class="btn btn-dark btn-sm" title="Día Anterior">&#9664; Ayer</button>' +
+            '<div class="flex items-center gap-1"><label class="lbl mb-0">Fecha:</label><input type="date" id="dash-date-inp" value="' + dashDate + '" style="width:165px;" /></div>' +
+            '<button type="button" data-action="dash-next-day" class="btn btn-dark btn-sm" title="Día Siguiente">Sig. &#9654;</button>' +
+            (dashDate !== TODAY ? '<button type="button" data-action="dash-today" class="btn btn-out-gold btn-sm">Hoy</button>' : '') +
+          '</div>' +
         '</div>' +
 
         '<div class="grid grid-4">' +
@@ -1441,14 +1469,48 @@
           '</div>' +
         '</div>' +
 
+        // --- SECTION B: REPORTE DE VENTAS POR RANGO DE FECHAS, REIMPRESIÓN Y CSV ---
+        '<div class="card-gold flex justify-between items-end flex-wrap gap-3 mt-2">' +
+          '<div>' +
+            '<h3 class="text-base font-bold text-gold mb-2">Reporte Historial de Ventas &amp; Reimpresión</h3>' +
+            '<div class="flex gap-2 flex-wrap">' +
+              '<div><label class="lbl">Desde</label><input type="date" id="rep-from" value="' + repFrom + '" style="width:155px;" /></div>' +
+              '<div><label class="lbl">Hasta</label><input type="date" id="rep-to" value="' + repTo + '" style="width:155px;" /></div>' +
+              '<div><label class="lbl">Método de Pago</label><select id="rep-pay" style="width:150px;">' +
+                ['Todos', 'Efectivo', 'Tarjeta', 'Transferencia'].map(function (m) {
+                  return '<option value="' + m + '" ' + (repPay === m ? 'selected' : '') + '>' + m + '</option>';
+                }).join('') +
+              '</select></div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="flex items-center gap-3">' +
+            '<div class="text-right"><div class="text-xs text-muted">Total Filtrado (' + filtered.length + ' ventas)</div><div class="text-lg font-extrabold text-gold-hi">' + rd(sumTotal) + '</div></div>' +
+            '<button type="button" data-action="rep-csv" class="btn btn-out-gold btn-sm">Exportar CSV</button>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="grid grid-3">' +
+          '<div class="card"><div class="text-xs uppercase text-muted font-bold">Efectivo (Rango)</div><div class="text-base font-extrabold text-green mt-1">' + rd(sumEf) + '</div></div>' +
+          '<div class="card"><div class="text-xs uppercase text-muted font-bold">Tarjeta (Rango)</div><div class="text-base font-extrabold text-gold mt-1">' + rd(sumTar) + '</div></div>' +
+          '<div class="card"><div class="text-xs uppercase text-muted font-bold">Transferencia (Rango)</div><div class="text-base font-extrabold text-gold mt-1">' + rd(sumTra) + '</div></div>' +
+        '</div>' +
+
         '<div class="card">' +
-          '<h4 class="text-sm font-bold text-gold mb-3">Actividad del Día (' + dashDate + ')</h4>' +
-          (daySales.length === 0 ? '<p class="text-xs text-muted">No hay movimientos registrados para esta fecha.</p>' :
-          '<div class="table-wrap"><table><thead><tr><th>Ticket</th><th>Hora</th><th>Cliente</th><th>Le Atendió</th><th>Pago</th><th class="text-right">Total</th></tr></thead><tbody>' +
-          daySales.map(function (s) {
-            return '<tr><td class="mono text-xs text-gold font-bold">' + esc(s.id) + '</td><td class="text-xs">' + esc(s.hora || '') + '</td><td class="text-xs font-bold">' + esc(s.clienteNombre) + '</td><td class="text-xs">' + esc(s.barberoNombre) + '</td><td><span class="badge b-dim">' + esc(s.metodoPago) + '</span></td><td class="text-right text-xs font-bold text-green">' + rd(s.total) + '</td></tr>';
-          }).join('') +
-          '</tbody></table></div>') +
+          '<h4 class="text-sm font-bold text-gold mb-3">Detalle de Ventas Filtradas (' + repFrom + ' al ' + repTo + ')</h4>' +
+          '<div class="table-wrap"><table><thead><tr><th>Ticket</th><th>Fecha / Hora</th><th>Cliente</th><th>Le Atendió</th><th>Pago</th><th class="text-right">Total</th><th class="text-right">Acción</th></tr></thead><tbody>' +
+          (filtered.length === 0 ? '<tr><td colspan="7" class="text-center text-muted p-4">No hay ventas en el rango seleccionado.</td></tr>' :
+          filtered.map(function (s) {
+            return '<tr>' +
+              '<td class="mono font-bold text-gold text-xs">' + esc(s.id) + '</td>' +
+              '<td class="text-xs">' + esc(s.fecha) + ' ' + esc(s.hora || '') + '</td>' +
+              '<td class="text-xs font-bold">' + esc(s.clienteNombre) + '</td>' +
+              '<td class="text-xs">' + esc(s.barberoNombre) + '</td>' +
+              '<td><span class="badge b-dim">' + esc(s.metodoPago) + '</span></td>' +
+              '<td class="text-right text-xs font-bold text-green">' + rd(s.total) + '</td>' +
+              '<td class="text-right"><button type="button" data-action="print-sale" data-id="' + s.id + '" class="btn btn-out-gold btn-xs">&#128424; Imprimir 80mm</button></td>' +
+            '</tr>';
+          }).join('')) +
+          '</tbody></table></div>' +
         '</div>' +
       '</div>';
     }
@@ -1540,8 +1602,9 @@
               '<div class="grid grid-3 gap-2">' +
                 '<div><label class="lbl">Costo RD$</label><input type="number" step="0.01" id="pr-cos" data-numpad="Costo RD$" required value="' + (edProd ? edProd.costo : 250) + '" /></div>' +
                 '<div><label class="lbl">Precio RD$</label><input type="number" step="0.01" id="pr-pre" data-numpad="Precio Venta RD$" required value="' + (edProd ? edProd.precio : 650) + '" /></div>' +
-                '<div><label class="lbl">Stock</label><input type="number" id="pr-stk" data-numpad="Stock Inicial" required value="' + (edProd ? edProd.stock : 10) + '" /></div>' +
+                '<div><label class="lbl">Stock Actual</label><input type="number" id="pr-stk" data-numpad="Stock Inicial" required value="' + (edProd ? edProd.stock : 10) + '" /></div>' +
               '</div>' +
+              '<div><label class="lbl">Stock Mínimo (Alerta)</label><input type="number" id="pr-stkmin" data-numpad="Stock Mínimo" required value="' + (edProd ? (edProd.stockMin !== undefined ? edProd.stockMin : 5) : 5) + '" /></div>' +
               '<div class="subcard">' +
                 '<label class="lbl">Imagen del Producto</label>' +
                 '<div class="flex items-center gap-2">' +
@@ -1644,62 +1707,7 @@
     // =========================================================================
     // 9. MODULE 6: REPORTES
     // =========================================================================
-    function renderReportes(root) {
-      var filtered = state.sales.filter(function (s) {
-        var inRange = (!repFrom || s.fecha >= repFrom) && (!repTo || s.fecha <= repTo);
-        var inPay = repPay === 'Todos' || s.metodoPago === repPay;
-        return inRange && inPay;
-      });
-      var sumTotal = filtered.reduce(function (sum, s) { return sum + (Number(s.total) || 0); }, 0);
-      var sumEf = 0, sumTar = 0, sumTra = 0;
-      filtered.forEach(function (s) {
-        var t = Number(s.total) || 0;
-        if (s.metodoPago === 'Tarjeta') sumTar += t;
-        else if (s.metodoPago === 'Transferencia') sumTra += t;
-        else sumEf += t;
-      });
-
-      root.innerHTML = '<div class="flex flex-col gap-4">' +
-        '<div class="card flex justify-between items-end flex-wrap gap-3">' +
-          '<div class="flex gap-2 flex-wrap">' +
-            '<div><label class="lbl">Desde</label><input type="date" id="rep-from" value="' + repFrom + '" style="width:155px;" /></div>' +
-            '<div><label class="lbl">Hasta</label><input type="date" id="rep-to" value="' + repTo + '" style="width:155px;" /></div>' +
-            '<div><label class="lbl">Método de Pago</label><select id="rep-pay" style="width:150px;">' +
-              ['Todos', 'Efectivo', 'Tarjeta', 'Transferencia'].map(function (m) {
-                return '<option value="' + m + '" ' + (repPay === m ? 'selected' : '') + '>' + m + '</option>';
-              }).join('') +
-            '</select></div>' +
-          '</div>' +
-          '<div class="flex items-center gap-3">' +
-            '<div class="text-right"><div class="text-xs text-muted">Total Filtrado (' + filtered.length + ' ventas)</div><div class="text-lg font-extrabold text-gold-hi">' + rd(sumTotal) + '</div></div>' +
-            '<button type="button" data-action="rep-csv" class="btn btn-out-gold btn-sm">Exportar CSV</button>' +
-          '</div>' +
-        '</div>' +
-
-        '<div class="grid grid-3">' +
-          '<div class="card"><div class="text-xs uppercase text-muted font-bold">Efectivo</div><div class="text-base font-extrabold text-green mt-1">' + rd(sumEf) + '</div></div>' +
-          '<div class="card"><div class="text-xs uppercase text-muted font-bold">Tarjeta</div><div class="text-base font-extrabold text-gold mt-1">' + rd(sumTar) + '</div></div>' +
-          '<div class="card"><div class="text-xs uppercase text-muted font-bold">Transferencia</div><div class="text-base font-extrabold text-gold mt-1">' + rd(sumTra) + '</div></div>' +
-        '</div>' +
-
-        '<div class="card">' +
-          '<div class="table-wrap"><table><thead><tr><th>Ticket</th><th>Fecha / Hora</th><th>Cliente</th><th>Le Atendió</th><th>Pago</th><th class="text-right">Total</th><th class="text-right">Acción</th></tr></thead><tbody>' +
-          (filtered.length === 0 ? '<tr><td colspan="7" class="text-center text-muted p-4">No hay ventas en el rango seleccionado.</td></tr>' :
-          filtered.map(function (s) {
-            return '<tr>' +
-              '<td class="mono font-bold text-gold text-xs">' + esc(s.id) + '</td>' +
-              '<td class="text-xs">' + esc(s.fecha) + ' ' + esc(s.hora || '') + '</td>' +
-              '<td class="text-xs font-bold">' + esc(s.clienteNombre) + '</td>' +
-              '<td class="text-xs">' + esc(s.barberoNombre) + '</td>' +
-              '<td><span class="badge b-dim">' + esc(s.metodoPago) + '</span></td>' +
-              '<td class="text-right text-xs font-bold text-green">' + rd(s.total) + '</td>' +
-              '<td class="text-right"><button type="button" data-action="print-sale" data-id="' + s.id + '" class="btn btn-out-gold btn-xs">&#128424; Imprimir 80mm</button></td>' +
-            '</tr>';
-          }).join('')) +
-          '</tbody></table></div>' +
-        '</div>' +
-      '</div>';
-    }
+    
 
     // =========================================================================
     // 10. MODULE 7: BARBEROS + ADELANTO DE SUELDO (IMPRESIÓN DIRECTA 80MM)
@@ -2136,7 +2144,34 @@
       setTimeout(function () { window.print(); }, 60);
     }
 
-    function printSaleDirect(saleId) {
+
+    function printLowStockReceipt() {
+      var lowList = state.products.filter(function(p) { return (Number(p.stock) || 0) <= (Number(p.stockMin) !== undefined ? Number(p.stockMin) : 5); });
+      if (lowList.length === 0) {
+        toast('No hay productos con stock bajo.', 'green');
+        return;
+      }
+      var r = state.receipt;
+      var html = ticketHeaderHtml('low-pr', r) +
+        '<div style="text-align:center;font-weight:900;border-top:1px dashed #000;border-bottom:1px dashed #000;padding:5px 0;margin:6px 0;">REPORTE DE PRODUCTOS BAJOS EN STOCK</div>' +
+        '<div style="font-size:0.92em;margin-bottom:6px;">' +
+          '<div><b>FECHA:</b> ' + TODAY + ' &bull; ' + new Date().toLocaleTimeString('es-DO', {hour: '2-digit', minute:'2-digit'}) + '</div>' +
+          '<div><b>TOTAL ALERTAS:</b> ' + lowList.length + ' productos</div>' +
+        '</div>' +
+        '<div style="display:flex;justify-content:space-between;font-weight:700;font-size:0.88em;border-bottom:1px solid #000;padding-bottom:3px;margin-bottom:5px;"><span>PRODUCTO</span><span>STOCK / MÍN</span></div>' +
+        lowList.map(function(p) {
+          var catObj = state.productCategories.find(function(c) { return c.id === p.categoryId; });
+          var catName = catObj ? catObj.nombre : 'General';
+          return '<div style="margin-bottom:5px;"><div style="font-weight:700;">' + esc(p.nombre) + '</div>' +
+            '<div style="display:flex;justify-content:space-between;font-size:0.92em;"><span style="font-size:0.85em;">[' + esc(catName) + ']</span><b>Actual: ' + p.stock + ' (Mín: ' + (p.stockMin !== undefined ? p.stockMin : 5) + ')</b></div></div>';
+        }).join('') +
+        '<div style="border-top:2px solid #000;padding-top:6px;margin-top:8px;text-align:center;font-weight:700;">' +
+          '<div>¡Reabastecer inventario pronto!</div>' +
+        '</div>';
+      directThermalPrint(html);
+    }
+
+        function printSaleDirect(saleId) {
       var s = state.sales.find(function (x) { return x.id === saleId; });
       if (!s) return;
       directThermalPrint(buildSaleTicketHtml(s, 'sale-pr', state.receipt));
@@ -2429,12 +2464,7 @@
       // POS Actions
       if (act === 'pos-tab') { posTab = actEl.getAttribute('data-tab'); posPage = 1; renderActiveModule(); return; }
       if (act === 'pos-cat') { posCategory = id; posPage = 1; renderActiveModule(); return; }
-      if (act === 'pos-page') {
-        var pDelta = parseInt(actEl.getAttribute('data-delta'), 10) || 0;
-        posPage = Math.max(1, posPage + pDelta);
-        renderActiveModule();
-        return;
-      }
+      if (act === 'pos-page') { var pDelta = parseInt(actEl.getAttribute('data-delta'), 10) || 0; posPage = Math.max(1, posPage + pDelta); renderActiveModule(); return; }
       if (act === 'pos-pay') { posPayMethod = actEl.getAttribute('data-pay'); renderActiveModule(); return; }
       if (act === 'cart-clear') { posCart = []; renderActiveModule(); return; }
       if (act === 'cart-add') {
@@ -2563,7 +2593,12 @@
       }
       if (act === 'serv-del') { state.services = state.services.filter(function (s) { return s.id !== id; }); saveState(); renderActiveModule(); return; }
 
-      // Tiket Actions (Admin Only Delete)
+      // Tiket Calendar Navigation Actions
+      if (act === 'tiket-prev-day') { tiketDate = shiftISODate(tiketDate, -1); renderActiveModule(); return; }
+      if (act === 'tiket-next-day') { tiketDate = shiftISODate(tiketDate, 1); renderActiveModule(); return; }
+      if (act === 'tiket-today') { tiketDate = TODAY; renderActiveModule(); return; }
+
+      // Tiket Actions (Admin Only Delete for Today's Open Shift)
       if (act === 'tiket-del') {
         var canDel = currentUser && (currentUser.rol === 'Administrador' || currentUser.username === 'admin');
         if (!canDel) {
@@ -2572,6 +2607,10 @@
         }
         var saleToDel = state.sales.find(function (x) { return x.id === id; });
         if (!saleToDel) return;
+        if (saleToDel.fecha !== TODAY) {
+          toast('Solo se pueden cancelar tickets del turno abierto de hoy (' + TODAY + ').', 'amber');
+          return;
+        }
         if (!window.confirm('¿Seguro que deseas eliminar el ticket ' + id + ' por ' + rd(saleToDel.total) + '?')) return;
         (saleToDel.items || []).forEach(function (it) {
           if (it.tipo === 'producto') {
@@ -2586,7 +2625,13 @@
         return;
       }
 
-      // Reportes Actions
+      // Low Stock Alert Action
+      if (act === 'print-low-stock') { printLowStockReceipt(); return; }
+
+      // Reportes (print-sale retained, csv removed)
+      if (act === 'dash-prev-day') { dashDate = shiftISODate(dashDate, -1); repFrom = dashDate; repTo = dashDate; renderActiveModule(); return; }
+      if (act === 'dash-next-day') { dashDate = shiftISODate(dashDate, 1); repFrom = dashDate; repTo = dashDate; renderActiveModule(); return; }
+      if (act === 'dash-today') { dashDate = TODAY; repFrom = TODAY; repTo = TODAY; renderActiveModule(); return; }
       if (act === 'print-sale') { printSaleDirect(id); return; }
       if (act === 'rep-csv') {
         var rows = state.sales.filter(function (s) {
@@ -2742,6 +2787,7 @@
           costo: parseFloat(document.getElementById('pr-cos').value) || 0,
           precio: parseFloat(document.getElementById('pr-pre').value) || 0,
           stock: parseInt(document.getElementById('pr-stk').value, 10) || 0,
+          stockMin: parseInt(document.getElementById('pr-stkmin').value, 10) || 5,
           imagen: imgP
         };
         if (editProdId) {
@@ -2905,6 +2951,8 @@
         var screen = document.getElementById('num-pad-screen');
         if (screen) screen.textContent = e.target.value || '0';
       }
+      if (id === 'tiket-date-inp') { if (e.target.value) { tiketDate = e.target.value; renderActiveModule(); var tel = document.getElementById('tiket-date-inp'); if (tel) tel.focus(); } return; }
+      if (id === 'dash-date-inp') { if (e.target.value) { dashDate = e.target.value; renderActiveModule(); var el = document.getElementById('dash-date-inp'); if (el) el.focus(); } return; }
       if (id === 'pos-search-inp') { posSearch = e.target.value; posPage = 1; renderActiveModule(); var el = document.getElementById('pos-search-inp'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } return; }
       if (id === 'pos-client-txt') { posClientWalkin = e.target.value; return; }
       if (id === 'pos-cash-inp') {
@@ -2936,7 +2984,7 @@
       if (id === 'pos-barber') { posBarberId = e.target.value; return; }
       if (id === 'pos-client-sel') { posClientSel = e.target.value; return; }
       if (id === 'tiket-date-inp') { tiketDate = e.target.value || TODAY; renderActiveModule(); return; }
-      if (id === 'dash-date-inp') { dashDate = e.target.value || TODAY; renderActiveModule(); return; }
+      if (id === 'dash-date-inp') { dashDate = e.target.value || TODAY; repFrom = dashDate; repTo = dashDate; renderActiveModule(); return; }
       if (id === 'rep-from') { repFrom = e.target.value; renderActiveModule(); return; }
       if (id === 'rep-to') { repTo = e.target.value; renderActiveModule(); return; }
       if (id === 'rep-pay') { repPay = e.target.value; renderActiveModule(); return; }
