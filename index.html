@@ -742,6 +742,7 @@
       return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     }
 
+
     function rd(n) {
       return 'RD$ ' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
@@ -782,14 +783,14 @@
     var MODULES = [
       { id: 'ventas', label: 'Ventas POS', sub: 'Punto de Venta táctil y ticket térmico 80mm' },
       { id: 'tiket', label: 'Tiket', sub: 'Tickets vendidos en el turno, suma total y control administrativo' },
-      { id: 'dashboard', label: 'Dashboard', sub: 'KPIs financieros en RD$, reportes por rango de fechas, historial de cierres y CSV' },
+      { id: 'dashboard', label: 'Dashboard', sub: 'KPIs financieros en RD$, reportes por rango de fechas, reimpresión 80mm y CSV' },
       { id: 'clientes', label: 'Clientes', sub: 'Directorio de clientes, historial y notas' },
       { id: 'productos', label: 'Productos', sub: 'Categorías, imágenes, márgenes y ajuste rápido de stock' },
       { id: 'servicios', label: 'Servicios', sub: 'Catálogo de cortes, barba y combos con imágenes' },
       { id: 'barberos', label: 'Barberos', sub: 'Staff y adelantos de sueldo con recibo 80mm para firma' },
       { id: 'reporte_barberos', label: 'Reporte de Barberos', sub: 'Desglose de ventas, comisiones y tickets individuales 80mm' },
       { id: 'personal', label: 'Registro de Personal', sub: 'Empleados de tienda, sueldos base y turnos' },
-      { id: 'cierre', label: 'Cierre de Caja', sub: 'Arqueo del turno abierto, adelantos deducidos y ticket 80mm' },
+      { id: 'cierre', label: 'Cierre de Caja', sub: 'Arqueo diario, adelantos deducidos y ticket 80mm' },
       { id: 'configuracion', label: 'Configuración', sub: 'Ticket térmico (80mm/58mm) y Servidor Nube Firebase' },
       { id: 'usuarios', label: 'Control de Usuario', sub: 'Cuentas de acceso y permisos por módulo' }
     ];
@@ -827,9 +828,9 @@
           { id: 'cat3', nombre: 'Aftershave & Colonias' }
         ],
         products: [
-          { id: 'p1', categoryId: 'cat1', nombre: 'Pomada Gold Label Matte 100g', costo: 320, precio: 750, stock: 16, stockMin: 5, imagen: '' },
-          { id: 'p2', categoryId: 'cat2', nombre: 'Aceite Clásico 1963 Barba 30ml', costo: 260, precio: 650, stock: 12, stockMin: 5, imagen: '' },
-          { id: 'p3', categoryId: 'cat3', nombre: 'Loción Aftershave Mentolada', costo: 300, precio: 700, stock: 4, stockMin: 5, imagen: '' }
+          { id: 'p1', categoryId: 'cat1', nombre: 'Pomada Gold Label Matte 100g', costo: 320, precio: 750, stock: 16, imagen: '' },
+          { id: 'p2', categoryId: 'cat2', nombre: 'Aceite Clásico 1963 Barba 30ml', costo: 260, precio: 650, stock: 12, imagen: '' },
+          { id: 'p3', categoryId: 'cat3', nombre: 'Loción Aftershave Mentolada', costo: 300, precio: 700, stock: 4, imagen: '' }
         ],
         services: [
           { id: 's1', nombre: 'Corte Clásico / Degradado (Fade)', duracion: 35, precio: 600, descripcion: 'Corte con terminación a navaja y lavado express', imagen: '' },
@@ -858,8 +859,7 @@
             clienteNombre: 'Roberto Gómez',
             metodoPago: 'Efectivo',
             items: [{ tipo: 'servicio', id: 's3', nombre: 'Combo Gold Label VIP (Corte + Barba)', cantidad: 1, precio: 1000 }],
-            total: 1000,
-            cerrado: false
+            total: 1000
           },
           {
             id: 'GL-1002',
@@ -873,12 +873,11 @@
               { tipo: 'servicio', id: 's1', nombre: 'Corte Clásico / Degradado (Fade)', cantidad: 1, precio: 600 },
               { tipo: 'producto', id: 'p1', nombre: 'Pomada Gold Label Matte 100g', cantidad: 1, precio: 750 }
             ],
-            total: 1350,
-            cerrado: false
+            total: 1350
           }
         ],
         advances: [
-          { id: 'AD-101', fecha: TODAY, hora: '12:10', barberoId: 'b1', barberoNombre: 'Carlos Mendoza', barberoCedula: '001-0084512-3', monto: 300, motivo: 'Adelanto de comisión diario', cerrado: false }
+          { id: 'AD-101', fecha: TODAY, hora: '12:10', barberoId: 'b1', barberoNombre: 'Carlos Mendoza', barberoCedula: '001-0084512-3', monto: 300, motivo: 'Adelanto de comisión diario' }
         ],
         closings: [],
         users: [
@@ -968,6 +967,8 @@
     var editServId = null;
     var tempServImg = '';
 
+    
+
     var editBarberId = null;
     var advBarberPreset = '';
 
@@ -975,7 +976,7 @@
     var editStaffId = null;
 
     var cierreDate = TODAY;
-    var fondoInicial = 0;
+    var fondoInicial = 2000;
 
     var cfgTab = 'ticket';
     var editUserId = null;
@@ -1083,6 +1084,7 @@
         case 'clientes': renderClientes(root); break;
         case 'productos': renderProductos(root); break;
         case 'servicios': renderServicios(root); break;
+        
         case 'barberos': renderBarberos(root); break;
         case 'reporte_barberos': renderReporteBarberos(root); break;
         case 'personal': renderPersonal(root); break;
@@ -1311,7 +1313,7 @@
         '<div class="card flex justify-between items-center flex-wrap gap-3">' +
           '<div>' +
             '<h3 class="text-base font-bold text-gold">Tickets Vendidos &amp; Rango de Fechas</h3>' +
-            '<p class="text-xs text-muted">' + (isAdmin ? 'Selecciona el rango DESDE y HASTA para ver recibos. Solo el Administrador puede eliminar tickets del turno abierto de hoy (' + TODAY + ').' : 'Selecciona el rango DESDE y HASTA para ver recibos e imprimirlos.') + '</p>' +
+            '<p class="text-xs text-muted">' + (isAdmin ? 'Selecciona el rango DESDE y HASTA para ver recibos. Solo se pueden eliminar tickets del turno abierto de hoy (' + TODAY + ').' : 'Selecciona el rango DESDE y HASTA para ver recibos.') + '</p>' +
           '</div>' +
           '<div class="flex items-center gap-3 flex-wrap">' +
             '<div><label class="lbl">DESDE</label><input type="date" id="tiket-from" value="' + tiketFrom + '" style="width:155px;" /></div>' +
@@ -1324,7 +1326,7 @@
           '<div class="card-gold">' +
             '<div class="text-xs uppercase text-muted font-bold">Suma Total de Venta</div>' +
             '<div class="text-xl font-extrabold text-gold-hi mt-1">' + rd(totalTurno) + '</div>' +
-            '<div class="text-xs text-muted mt-1">' + turnSales.length + ' tickets en este rango</div>' +
+            '<div class="text-xs text-muted mt-1">' + turnSales.length + ' tickets en este turno</div>' +
           '</div>' +
           '<div class="card">' +
             '<div class="text-xs uppercase text-muted font-bold">Efectivo</div>' +
@@ -1343,7 +1345,7 @@
         '<div class="card">' +
           '<div class="flex justify-between items-center mb-3">' +
             '<h4 class="text-sm font-bold text-gold">Listado de Tickets (Del ' + tiketFrom + ' al ' + tiketTo + ')</h4>' +
-            '<span class="badge ' + (isAdmin ? 'b-gold' : 'b-dim') + '">' + (isAdmin ? 'Perfil: Administrador' : 'Perfil: Solo Lectura / Impresión') + '</span>' +
+            '<span class="badge ' + (isAdmin ? 'b-gold' : 'b-dim') + '">' + (isAdmin ? 'Perfil: Administrador' : 'Perfil: Solo Lectura') + '</span>' +
           '</div>' +
           (turnSales.length === 0
             ? '<p class="text-xs text-muted p-4 text-center">No hay tickets vendidos en esta fecha.</p>'
@@ -1361,8 +1363,8 @@
                 var itemsSummary = (s.items || []).map(function (it) {
                   return it.cantidad + 'x ' + esc(it.nombre);
                 }).join(', ');
-                var canCancelToday = s.fecha === TODAY && !s.cerrado;
-                var delBtn = (isAdmin && canCancelToday)
+                var canCancelToday = s.fecha === TODAY;
+        var delBtn = (isAdmin && canCancelToday)
                   ? ' <button type="button" data-action="tiket-del" data-id="' + esc(s.id) + '" class="btn btn-red btn-xs">Eliminar</button>'
                   : '';
                 return '<tr>' +
@@ -1381,7 +1383,7 @@
               }).join('') +
               '</tbody></table></div>' +
               '<div class="mt-3 pt-3 flex justify-between items-center" style="border-top:1px solid var(--border);">' +
-                '<span class="text-xs font-bold uppercase text-muted">Total Acumulado del Rango (' + turnSales.length + ' tickets):</span>' +
+                '<span class="text-xs font-bold uppercase text-muted">Total Acumulado del Turno (' + turnSales.length + ' tickets):</span>' +
                 '<span class="text-lg font-extrabold text-gold-hi">' + rd(totalTurno) + '</span>' +
               '</div>') +
         '</div>' +
@@ -1433,11 +1435,6 @@
         if (s.metodoPago === 'Tarjeta') sumTar += t;
         else if (s.metodoPago === 'Transferencia') sumTra += t;
         else sumEf += t;
-      });
-
-      // 3. Closings History in Range
-      var filteredClosings = (state.closings || []).filter(function (c) {
-        return (!dashFrom || c.fecha >= dashFrom) && (!dashTo || c.fecha <= dashTo);
       });
 
       root.innerHTML = '<div class="flex flex-col gap-4">' +
@@ -1521,24 +1518,6 @@
             '</tr>';
           }).join('')) +
           '</tbody></table></div>' +
-        '</div>' +
-
-        '<div class="card">' +
-          '<h4 class="text-sm font-bold text-gold mb-3">Historial de Cierres de Caja Guardados (' + dashFrom + ' al ' + dashTo + ')</h4>' +
-          (filteredClosings.length === 0 ? '<p class="text-xs text-muted p-2">No hay cierres de caja registrados en este rango de fechas.</p>' :
-          '<div class="table-wrap"><table><thead><tr><th>Cierre ID</th><th>Fecha / Hora</th><th>Cajero</th><th class="text-right">Fondo Inicial</th><th class="text-right">Total Vendido</th><th class="text-right">Adelantos</th><th class="text-right">Efectivo Neto Caja</th></tr></thead><tbody>' +
-          filteredClosings.map(function (c) {
-            return '<tr>' +
-              '<td class="mono font-bold text-gold text-xs">' + esc(c.id) + '</td>' +
-              '<td class="text-xs">' + esc(c.fecha) + ' ' + esc(c.hora || '') + '</td>' +
-              '<td class="text-xs font-bold">' + esc(c.cajero || 'Admin') + '</td>' +
-              '<td class="text-right text-xs">' + rd(c.fondoInicial || 0) + '</td>' +
-              '<td class="text-right text-xs font-bold text-gold">' + rd(c.totalVendido) + '</td>' +
-              '<td class="text-right text-xs text-amber">-' + rd(c.adelantos) + '</td>' +
-              '<td class="text-right text-xs font-extrabold text-green">' + rd(c.efectivoNeto) + '</td>' +
-            '</tr>';
-          }).join('') +
-          '</tbody></table></div>') +
         '</div>' +
       '</div>';
     }
@@ -1733,6 +1712,11 @@
     }
 
     // =========================================================================
+    // 9. MODULE 6: REPORTES
+    // =========================================================================
+    
+
+    // =========================================================================
     // 10. MODULE 7: BARBEROS + ADELANTO DE SUELDO (IMPRESIÓN DIRECTA 80MM)
     // =========================================================================
     function renderBarberos(root) {
@@ -1918,12 +1902,11 @@
     }
 
     // =========================================================================
-    // 13. MODULE 10: CIERRE DE CAJA (ARCHIVA VENTAS DEL TURNO Y LIMPIA A CERO)
+    // 13. MODULE 10: CIERRE DE CAJA
     // =========================================================================
     function renderCierre(root) {
-      // Solo suma ventas y adelantos abiertos (!cerrado) de la fecha seleccionada
-      var dSales = state.sales.filter(function (s) { return s.fecha === cierreDate && !s.cerrado; });
-      var dAdv = state.advances.filter(function (a) { return a.fecha === cierreDate && !a.cerrado; });
+      var dSales = state.sales.filter(function (s) { return s.fecha === cierreDate; });
+      var dAdv = state.advances.filter(function (a) { return a.fecha === cierreDate; });
 
       var vEf = 0, vTar = 0, vTra = 0;
       dSales.forEach(function (s) {
@@ -1940,21 +1923,21 @@
         '<div class="card flex justify-between items-end flex-wrap gap-3">' +
           '<div class="flex gap-3 flex-wrap">' +
             '<div><label class="lbl">Fecha de Cierre</label><input type="date" id="cie-date" value="' + cierreDate + '" style="width:165px;" /></div>' +
-            '<div><label class="lbl">Fondo Inicial RD$</label><input type="number" step="0.01" id="cie-fondo" data-numpad="Fondo Inicial RD$" value="' + (fondoInicial || '') + '" placeholder="0.00" style="width:165px;" /></div>' +
+            '<div><label class="lbl">Fondo Inicial RD$</label><input type="number" step="0.01" id="cie-fondo" data-numpad="Fondo Inicial RD$" value="' + fondoInicial + '" style="width:165px;" /></div>' +
           '</div>' +
           '<button type="button" data-action="cierre-close-print" class="btn btn-gold">Cerrar Caja e Imprimir Ticket 80mm</button>' +
         '</div>' +
 
         '<div class="grid grid-4">' +
-          '<div class="card"><div class="text-xs uppercase text-muted font-bold">Ventas Efectivo (Turno Abierto)</div><div class="text-lg font-extrabold mt-1">' + rd(vEf) + '</div></div>' +
+          '<div class="card"><div class="text-xs uppercase text-muted font-bold">Ventas Efectivo</div><div class="text-lg font-extrabold mt-1">' + rd(vEf) + '</div></div>' +
           '<div class="card"><div class="text-xs uppercase text-muted font-bold">Tarjeta / Transf.</div><div class="text-lg font-extrabold text-gold mt-1">' + rd(vTar + vTra) + '</div><div class="text-xs text-muted">Tarj: ' + rd(vTar) + ' | Trf: ' + rd(vTra) + '</div></div>' +
           '<div class="card"><div class="text-xs uppercase text-muted font-bold">Adelantos Sueldo</div><div class="text-lg font-extrabold text-amber mt-1">-' + rd(totalAdelantos) + '</div><div class="text-xs text-muted">' + dAdv.length + ' adelantos entregados</div></div>' +
           '<div class="card-gold"><div class="text-xs uppercase text-muted font-bold">Efectivo Neto en Caja</div><div class="text-lg font-extrabold text-green mt-1">' + rd(efectivoNetoCaja) + '</div><div class="text-xs text-muted">Total vendido: ' + rd(totalVendido) + '</div></div>' +
         '</div>' +
 
         '<div class="card">' +
-          '<h4 class="text-sm font-bold text-gold mb-2">Desglose Detallado de Adelantos de Sueldo del Turno (' + cierreDate + ')</h4>' +
-          (dAdv.length === 0 ? '<p class="text-xs text-muted">No hay adelantos pendientes de cierre en esta fecha.</p>' :
+          '<h4 class="text-sm font-bold text-gold mb-2">Desglose Detallado de Adelantos de Sueldo del Día (' + cierreDate + ')</h4>' +
+          (dAdv.length === 0 ? '<p class="text-xs text-muted">No se entregaron adelantos de sueldo en esta fecha.</p>' :
           '<div class="table-wrap"><table><thead><tr><th>Ref</th><th>Barbero</th><th>Concepto</th><th class="text-right">Monto Deducido</th></tr></thead><tbody>' +
           dAdv.map(function (a) {
             return '<tr><td class="mono text-xs text-gold">' + esc(a.id) + '</td><td class="text-xs font-bold">' + esc(a.barberoNombre) + '</td><td class="text-xs text-muted">' + esc(a.motivo) + '</td><td class="text-right text-xs font-bold text-amber">-' + rd(a.monto) + '</td></tr>';
@@ -2168,6 +2151,7 @@
       setTimeout(function () { window.print(); }, 60);
     }
 
+
     function printLowStockReceipt() {
       var lowList = state.products.filter(function(p) { return (Number(p.stock) || 0) <= (Number(p.stockMin) !== undefined ? Number(p.stockMin) : 5); });
       if (lowList.length === 0) {
@@ -2194,7 +2178,7 @@
       directThermalPrint(html);
     }
 
-    function printSaleDirect(saleId) {
+        function printSaleDirect(saleId) {
       var s = state.sales.find(function (x) { return x.id === saleId; });
       if (!s) return;
       directThermalPrint(buildSaleTicketHtml(s, 'sale-pr', state.receipt));
@@ -2259,10 +2243,8 @@
 
     function printCierreDirect() {
       var r = state.receipt;
-      // Solo toma las ventas y adelantos del turno abierto (!cerrado) en esa fecha
-      var dSales = state.sales.filter(function (s) { return s.fecha === cierreDate && !s.cerrado; });
-      var dAdv = state.advances.filter(function (a) { return a.fecha === cierreDate && !a.cerrado; });
-
+      var dSales = state.sales.filter(function (s) { return s.fecha === cierreDate; });
+      var dAdv = state.advances.filter(function (a) { return a.fecha === cierreDate; });
       var vEf = 0, vTar = 0, vTra = 0;
       dSales.forEach(function (s) {
         var t = Number(s.total) || 0;
@@ -2270,49 +2252,17 @@
         else if (s.metodoPago === 'Transferencia') vTra += t;
         else vEf += t;
       });
-      var fondoUsado = Number(fondoInicial) || 0;
       var totV = vEf + vTar + vTra;
       var totA = dAdv.reduce(function (sum, a) { return sum + (Number(a.monto) || 0); }, 0);
-      var netoCaja = fondoUsado + vEf - totA;
+      var netoCaja = (Number(fondoInicial) || 0) + vEf - totA;
 
-      if (dSales.length === 0 && dAdv.length === 0 && fondoUsado === 0) {
-        toast('No hay movimientos abiertos en caja para cerrar.', 'amber');
-        return;
-      }
-
-      var now = new Date();
-      var horaCierre = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-      var cierreId = 'CI-' + (100 + state.closings.length + 1);
-
-      // Archivar el cierre en el historial del Dashboard
-      state.closings.unshift({
-        id: cierreId,
-        fecha: cierreDate,
-        hora: horaCierre,
-        cajero: currentUser ? currentUser.nombre : 'Admin',
-        ticketsCount: dSales.length,
-        fondoInicial: fondoUsado,
-        ventasEfectivo: vEf,
-        ventasTarjeta: vTar,
-        ventasTransferencia: vTra,
-        totalVendido: totV,
-        adelantos: totA,
-        efectivoNeto: netoCaja
-      });
-
-      // Marcar ventas y adelantos del turno como cerrados/archivados para dejar la caja en cero
-      state.sales.forEach(function (s) {
-        if (s.fecha === cierreDate && !s.cerrado) {
-          s.cerrado = true;
-          s.cierreId = cierreId;
-        }
-      });
-      state.advances.forEach(function (a) {
-        if (a.fecha === cierreDate && !a.cerrado) {
-          a.cerrado = true;
-          a.cierreId = cierreId;
-        }
-      });
+      state.closings.unshift({ id: 'CI-' + (100 + state.closings.length + 1), fecha: cierreDate, totalVendido: totV, adelantos: totA, efectivoNeto: netoCaja });
+      
+      // Reset fondo inicial for the next shift/turn and save
+      fondoInicial = 0;
+      saveState();
+      renderActiveModule();
+      toast('Cierre de caja registrado y guardado en Dashboard. Turno reiniciado en blanco.', 'green');
 
       var advLines = dAdv.map(function (a) {
         return '<div style="display:flex;justify-content:space-between;font-size:0.88em;"><span>- ' + esc(a.barberoNombre) + '</span><span>-' + rd(a.monto) + '</span></div>';
@@ -2321,13 +2271,12 @@
       var html = ticketHeaderHtml('cie-pr', r) +
         '<div style="text-align:center;font-weight:900;border-top:1px dashed #000;border-bottom:1px dashed #000;padding:5px 0;margin:6px 0;">REPORTE DE CIERRE DE CAJA</div>' +
         '<div style="font-size:0.92em;margin-bottom:6px;">' +
-          '<div><b>CIERRE ID:</b> ' + cierreId + '</div>' +
-          '<div><b>FECHA CIERRE:</b> ' + esc(cierreDate) + ' ' + horaCierre + '</div>' +
+          '<div><b>FECHA CIERRE:</b> ' + esc(cierreDate) + '</div>' +
           '<div><b>CAJERO:</b> ' + esc(currentUser ? currentUser.nombre : 'Admin') + '</div>' +
           '<div><b>TICKETS EMITIDOS:</b> ' + dSales.length + '</div>' +
         '</div>' +
         '<div style="border-top:1px dashed #000;padding-top:5px;font-size:0.94em;">' +
-          '<div style="display:flex;justify-content:space-between;"><span>Fondo Inicial:</span><b>' + rd(fondoUsado) + '</b></div>' +
+          '<div style="display:flex;justify-content:space-between;"><span>Fondo Inicial:</span><b>' + rd(fondoInicial) + '</b></div>' +
           '<div style="display:flex;justify-content:space-between;"><span>Ventas Efectivo:</span><b>' + rd(vEf) + '</b></div>' +
           '<div style="display:flex;justify-content:space-between;"><span>Ventas Tarjeta:</span><b>' + rd(vTar) + '</b></div>' +
           '<div style="display:flex;justify-content:space-between;"><span>Transferencias:</span><b>' + rd(vTra) + '</b></div>' +
@@ -2335,17 +2284,10 @@
         '</div>' +
         '<div style="border-top:1px dashed #000;padding-top:5px;margin-top:6px;">' +
           '<div style="font-weight:700;font-size:0.9em;">ADELANTOS DE SUELDO (' + rd(totA) + ')</div>' +
-          (advLines || '<div style="font-size:0.86em;">Sin adelantos en este turno</div>') +
+          (advLines || '<div style="font-size:0.86em;">Sin adelantos en esta fecha</div>') +
         '</div>' +
         '<div style="border-top:2px solid #000;padding-top:6px;margin-top:8px;display:flex;justify-content:space-between;font-weight:900;font-size:1.1em;"><span>EFECTIVO EN CAJA:</span><span>' + rd(netoCaja) + '</span></div>' +
         '<div style="margin-top:24px;text-align:center;"><div style="border-top:1px solid #000;width:85%;margin:0 auto 3px auto;"></div><b>Firma Responsable de Caja</b></div>';
-
-      // Reiniciar fondo inicial a 0 y actualizar vista en blanco para el próximo turno
-      fondoInicial = 0;
-      saveState();
-      renderActiveModule();
-      toast('Cierre de caja completado. Turno archivado en Dashboard y caja reiniciada en RD$ 0.00.', 'green');
-
       directThermalPrint(html);
     }
 
@@ -2433,14 +2375,17 @@
         var rect = inputEl.getBoundingClientRect();
         pad.style.display = 'block';
         
+        // Posicionarlo a la derecha del input (o flotando justo al lado)
         var leftPos = rect.right + 12;
         var topPos = rect.top;
         
+        // Si se sale de la pantalla por la derecha, colocarlo a la izquierda del input
         if (leftPos + 290 > window.innerWidth) {
           leftPos = rect.left - 292;
         }
         if (leftPos < 10) leftPos = 10;
         
+        // Si se sale por abajo, ajustarlo hacia arriba
         if (topPos + 380 > window.innerHeight) {
           topPos = window.innerHeight - 390;
         }
@@ -2471,17 +2416,30 @@
     // =========================================================================
     // 19. CENTRALIZED DOCUMENT EVENT DELEGATION (CLICK, SUBMIT, INPUT, CHANGE)
     // =========================================================================
+    document.addEventListener('pointerdown', function (e) {
+      if (e.target.closest('#virtual-num-pad') && e.target.tagName !== 'INPUT') {
+        e.preventDefault();
+      }
+    });
+
     document.addEventListener('click', function (e) {
+      // Auto-open dropdown calendar when clicking anywhere on a date input
       if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'date') {
         if (typeof e.target.showPicker === 'function') {
           try { e.target.showPicker(); } catch (err) {}
         }
       }
 
+      // Virtual Circular Gold Numeric Keypad Handlers
       var numKey = e.target.closest('[data-val]');
       if (numKey && numKey.closest('#virtual-num-pad')) {
         e.preventDefault();
-        if (!activeNumberInput || !document.body.contains(activeNumberInput)) return;
+        if (!activeNumberInput) return;
+        // If activeNumberInput is not currently focused, focus it back
+        if (typeof activeNumberInput.focus === 'function') {
+          try { activeNumberInput.focus(); } catch (err) {}
+        }
+        if (!document.body.contains(activeNumberInput)) return;
         var val = numKey.getAttribute('data-val');
         var screen = document.getElementById('num-pad-screen');
         var cur = String(activeNumberInput.value || '');
@@ -2504,6 +2462,9 @@
 
         activeNumberInput.dispatchEvent(new Event('input', { bubbles: true }));
         activeNumberInput.dispatchEvent(new Event('change', { bubbles: true }));
+        if (typeof activeNumberInput.focus === 'function') {
+          try { activeNumberInput.focus(); } catch (err) {}
+        }
         return;
       }
 
@@ -2609,8 +2570,7 @@
           clienteNombre: clientName,
           metodoPago: posPayMethod,
           items: JSON.parse(JSON.stringify(posCart)),
-          total: totalSale,
-          cerrado: false
+          total: totalSale
         });
         posCart = [];
         posClientWalkin = '';
@@ -2678,7 +2638,7 @@
         }
         var saleToDel = state.sales.find(function (x) { return x.id === id; });
         if (!saleToDel) return;
-        if (saleToDel.fecha !== TODAY || saleToDel.cerrado) {
+        if (saleToDel.fecha !== TODAY) {
           toast('Solo se pueden cancelar tickets del turno abierto de hoy (' + TODAY + ').', 'amber');
           return;
         }
@@ -2699,7 +2659,7 @@
       // Low Stock Alert Action
       if (act === 'print-low-stock') { printLowStockReceipt(); return; }
 
-      // Dashboard & Reportes Actions
+      // Reportes (print-sale retained, csv removed)
       if (act === 'dash-today') { dashFrom = TODAY; dashTo = TODAY; repFrom = TODAY; repTo = TODAY; renderActiveModule(); return; }
       if (act === 'print-sale') { printSaleDirect(id); return; }
       if (act === 'rep-csv') {
@@ -2937,8 +2897,7 @@
           barberoNombre: bObj ? bObj.nombre : 'Barbero',
           barberoCedula: bObj ? bObj.cedula : '',
           monto: monto,
-          motivo: motivo,
-          cerrado: false
+          motivo: motivo
         });
         saveState();
         renderActiveModule();
@@ -3022,6 +2981,8 @@
         var screen = document.getElementById('num-pad-screen');
         if (screen) screen.textContent = e.target.value || '0';
       }
+      
+      
       if (id === 'pos-search-inp') { posSearch = e.target.value; posPage = 1; renderActiveModule(); var el = document.getElementById('pos-search-inp'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } return; }
       if (id === 'pos-client-txt') { posClientWalkin = e.target.value; return; }
       if (id === 'pos-cash-inp') {
@@ -3061,7 +3022,7 @@
       if (id === 'rep-pay') { repPay = e.target.value; renderActiveModule(); return; }
       if (id === 'brep-date') { barbRepDate = e.target.value || TODAY; renderActiveModule(); return; }
       if (id === 'cie-date') { cierreDate = e.target.value || TODAY; renderActiveModule(); return; }
-      if (id === 'cie-fondo') { fondoInicial = parseFloat(e.target.value) || 0; renderActiveModule(); return; }
+      if (id === 'cie-fondo') { fondoInicial = parseFloat(e.target.value) || 0; return; }
       if (id === 'cfg-anc') { state.receipt.anchoPapel = e.target.value; updateCfgLivePreview(); return; }
       if (id === 'cfg-fs') { state.receipt.fontSize = e.target.value; updateCfgLivePreview(); return; }
       if (id === 'cfg-show-logo') { state.receipt.mostrarLogo = e.target.checked; updateCfgLivePreview(); return; }
