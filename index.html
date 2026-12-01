@@ -2257,7 +2257,12 @@
       var netoCaja = (Number(fondoInicial) || 0) + vEf - totA;
 
       state.closings.unshift({ id: 'CI-' + (100 + state.closings.length + 1), fecha: cierreDate, totalVendido: totV, adelantos: totA, efectivoNeto: netoCaja });
+      
+      // Reset fondo inicial for the next shift/turn and save
+      fondoInicial = 0;
       saveState();
+      renderActiveModule();
+      toast('Cierre de caja registrado y guardado en Dashboard. Turno reiniciado en blanco.', 'green');
 
       var advLines = dAdv.map(function (a) {
         return '<div style="display:flex;justify-content:space-between;font-size:0.88em;"><span>- ' + esc(a.barberoNombre) + '</span><span>-' + rd(a.monto) + '</span></div>';
@@ -2957,6 +2962,7 @@
 
     document.addEventListener('input', function (e) {
       var id = e.target.id;
+      if (id === 'cie-fondo') { fondoInicial = parseFloat(e.target.value) || 0; return; }
       if (activeNumberInput && activeNumberInput === e.target) {
         var screen = document.getElementById('num-pad-screen');
         if (screen) screen.textContent = e.target.value || '0';
@@ -3002,7 +3008,7 @@
       if (id === 'rep-pay') { repPay = e.target.value; renderActiveModule(); return; }
       if (id === 'brep-date') { barbRepDate = e.target.value || TODAY; renderActiveModule(); return; }
       if (id === 'cie-date') { cierreDate = e.target.value || TODAY; renderActiveModule(); return; }
-      if (id === 'cie-fondo') { fondoInicial = parseFloat(e.target.value) || 0; renderActiveModule(); return; }
+      if (id === 'cie-fondo') { fondoInicial = parseFloat(e.target.value) || 0; return; }
       if (id === 'cfg-anc') { state.receipt.anchoPapel = e.target.value; updateCfgLivePreview(); return; }
       if (id === 'cfg-fs') { state.receipt.fontSize = e.target.value; updateCfgLivePreview(); return; }
       if (id === 'cfg-show-logo') { state.receipt.mostrarLogo = e.target.checked; updateCfgLivePreview(); return; }
