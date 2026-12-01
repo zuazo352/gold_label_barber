@@ -859,7 +859,8 @@
             clienteNombre: 'Roberto Gómez',
             metodoPago: 'Efectivo',
             items: [{ tipo: 'servicio', id: 's3', nombre: 'Combo Gold Label VIP (Corte + Barba)', cantidad: 1, precio: 1000 }],
-            total: 1000
+            total: 1000,
+            cierreCajaId: null
           },
           {
             id: 'GL-1002',
@@ -873,7 +874,8 @@
               { tipo: 'servicio', id: 's1', nombre: 'Corte Clásico / Degradado (Fade)', cantidad: 1, precio: 600 },
               { tipo: 'producto', id: 'p1', nombre: 'Pomada Gold Label Matte 100g', cantidad: 1, precio: 750 }
             ],
-            total: 1350
+            total: 1350,
+            cierreCajaId: null
           }
         ],
         advances: [
@@ -1905,7 +1907,7 @@
     // 13. MODULE 10: CIERRE DE CAJA
     // =========================================================================
     function renderCierre(root) {
-      var dSales = state.sales.filter(function (s) { return s.fecha === cierreDate; });
+      var dSales = state.sales.filter(function (s) { return s.fecha === cierreDate && !s.cierreCajaId; });
       var dAdv = state.advances.filter(function (a) { return a.fecha === cierreDate; });
 
       var vEf = 0, vTar = 0, vTra = 0;
@@ -2243,7 +2245,7 @@
 
     function printCierreDirect() {
       var r = state.receipt;
-      var dSales = state.sales.filter(function (s) { return s.fecha === cierreDate; });
+      var dSales = state.sales.filter(function (s) { return s.fecha === cierreDate && !s.cierreCajaId; });
       var dAdv = state.advances.filter(function (a) { return a.fecha === cierreDate; });
       var vEf = 0, vTar = 0, vTra = 0;
       dSales.forEach(function (s) {
@@ -2256,8 +2258,17 @@
       var totA = dAdv.reduce(function (sum, a) { return sum + (Number(a.monto) || 0); }, 0);
       var netoCaja = (Number(fondoInicial) || 0) + vEf - totA;
 
-      state.closings.unshift({ id: 'CI-' + (100 + state.closings.length + 1), fecha: cierreDate, totalVendido: totV, adelantos: totA, efectivoNeto: netoCaja });
+      var closingId = 'CI-' + (100 + state.closings.length + 1);
+      state.closings.unshift({ id: closingId, fecha: cierreDate, totalVendido: totV, adelantos: totA, efectivoNeto: netoCaja });
       
+      // Mark these sales as closed for this cash register session so active sales reset to 0
+      var closeStamp = 'CLOSED-' + Date.now();
+      state.sales.forEach(function (s) {
+        if (s.fecha === cierreDate && !s.cierreCajaId) {
+          s.cierreCajaId = closeStamp;
+        }
+      });
+
       // Reset fondo inicial for the next shift/turn and save
       fondoInicial = 0;
       saveState();
@@ -2570,7 +2581,8 @@
           clienteNombre: clientName,
           metodoPago: posPayMethod,
           items: JSON.parse(JSON.stringify(posCart)),
-          total: totalSale
+          total: totalSale,
+          cierreCajaId: null
         });
         posCart = [];
         posClientWalkin = '';
