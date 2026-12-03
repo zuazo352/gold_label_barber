@@ -837,10 +837,11 @@
           { id: 's2', nombre: 'Perfilado de Barba con Toalla Caliente', duracion: 25, precio: 400, descripcion: 'Ritual de vapor, aceites esenciales y navaja', imagen: '' },
           { id: 's3', nombre: 'Combo Gold Label VIP (Corte + Barba)', duracion: 55, precio: 1000, descripcion: 'Servicio completo premium de la casa', imagen: '' }
         ],
+        workstations: ['Estación 1', 'Estación 2', 'Estación 3', 'Estación VIP'],
         barbers: [
-          { id: 'b1', nombre: 'Carlos Mendoza', cedula: '001-0084512-3', telefono: '809-555-0101', comision: 50, activo: true },
-          { id: 'b2', nombre: 'Luis Miguel Rosario', cedula: '001-0112984-7', telefono: '809-555-0102', comision: 50, activo: true },
-          { id: 'b3', nombre: 'José Alberto Pérez', cedula: '001-0098341-1', telefono: '809-555-0103', comision: 45, activo: true }
+          { id: 'b1', nombre: 'Carlos Mendoza', cedula: '001-0084512-3', telefono: '809-555-0101', comision: 50, activo: true, estacion: 'Estación 1' },
+          { id: 'b2', nombre: 'Luis Miguel Rosario', cedula: '001-0112984-7', telefono: '809-555-0102', comision: 50, activo: true, estacion: 'Estación 2' },
+          { id: 'b3', nombre: 'José Alberto Pérez', cedula: '001-0098341-1', telefono: '809-555-0103', comision: 45, activo: true, estacion: 'Estación 3' }
         ],
         clients: [
           { id: 'c1', nombre: 'Roberto Gómez', telefono: '809-555-3301', notas: 'Fade bajo con #1.5, barba perfilada' },
@@ -978,6 +979,8 @@
     var editStaffId = null;
 
     var cierreDate = TODAY;
+    var denomCounts = {2000:0, 1000:0, 500:0, 200:0, 100:0, 50:0, 25:0, 10:0, 5:0, 1:0};
+    var showOpenBoxModal = false;
     var fondoInicial = 2000;
 
     var cfgTab = 'ticket';
@@ -1311,7 +1314,7 @@
         else totalEf += t;
       });
 
-      root.innerHTML = '<div class="flex flex-col gap-4">' +
+      root.innerHTML = '<div class="flex flex-col gap-4">' + renderOpenBoxModal() +
         '<div class="card flex justify-between items-center flex-wrap gap-3">' +
           '<div>' +
             '<h3 class="text-base font-bold text-gold">Tickets Vendidos &amp; Rango de Fechas</h3>' +
@@ -1350,7 +1353,9 @@
             '<span class="badge ' + (isAdmin ? 'b-gold' : 'b-dim') + '">' + (isAdmin ? 'Perfil: Administrador' : 'Perfil: Solo Lectura') + '</span>' +
           '</div>' +
           (turnSales.length === 0
-            ? '<p class="text-xs text-muted p-4 text-center">No hay tickets vendidos en esta fecha.</p>'
+            ? '<p class="text-xs text-muted p-4 text-center">No hay tickets vendidos en esta fecha.</p>' +
+              '</div>' +
+            '</div>'
             : '<div class="table-wrap"><table><thead><tr>' +
                 '<th>Ticket</th>' +
                 '<th>Fecha / Hora</th>' +
@@ -1724,8 +1729,29 @@
     function renderBarberos(root) {
       var ed = editBarberId ? state.barbers.find(function (b) { return b.id === editBarberId; }) : null;
       var selAdvBarber = advBarberPreset || (state.barbers[0] ? state.barbers[0].id : '');
+      if (!Array.isArray(state.workstations)) state.workstations = ['Estación 1', 'Estación 2', 'Estación 3', 'Estación VIP'];
 
       root.innerHTML = '<div class="flex flex-col gap-4">' +
+        // --- SECCIÓN 1: GESTIÓN DE ESTACIONES DE TRABAJO ---
+        '<div class="card">' +
+          '<div class="flex justify-between items-center flex-wrap gap-2 mb-3">' +
+            '<div><h3 class="text-sm font-bold text-gold">&#128188; Gestión de Estaciones de Trabajo</h3><p class="text-xs text-muted">Crea o elimina las estaciones o sillas disponibles en la barbería</p></div>' +
+            '<form data-form="workstation" class="flex gap-2 items-center">' +
+              '<input type="text" id="ws-nom" required placeholder="Ej. Estación 4, Silla VIP..." style="width:210px;" />' +
+              '<button type="submit" class="btn btn-gold btn-sm">+ Crear Estación</button>' +
+            '</form>' +
+          '</div>' +
+          '<div class="flex gap-2 flex-wrap">' +
+            state.workstations.map(function (ws) {
+              return '<div class="subcard inline-flex items-center gap-2 p-2">' +
+                '<span class="text-xs font-bold text-gold">&#128188; ' + esc(ws) + '</span>' +
+                '<button type="button" data-action="ws-del" data-id="' + esc(ws) + '" class="btn btn-red btn-xs">X</button>' +
+              '</div>';
+            }).join('') +
+          '</div>' +
+        '</div>' +
+
+        // --- SECCIÓN 2: REGISTRO Y LISTADO DE BARBEROS ---
         '<div class="grid grid-split">' +
           '<div class="card">' +
             '<h3 class="text-base font-bold text-gold mb-3">' + (ed ? 'Editar Barbero' : 'Registrar Barbero') + '</h3>' +
@@ -1736,7 +1762,14 @@
                 '<div><label class="lbl">Teléfono</label><input type="text" id="br-tel" value="' + esc(ed ? ed.telefono : '') + '" /></div>' +
               '</div>' +
               '<div class="grid grid-2 gap-2">' +
+                '<div><label class="lbl">Estación de Trabajo *</label><select id="br-estacion">' +
+                  state.workstations.map(function (ws) {
+                    return '<option value="' + esc(ws) + '" ' + (ed && ed.estacion === ws ? 'selected' : '') + '>' + esc(ws) + '</option>';
+                  }).join('') +
+                '</select></div>' +
                 '<div><label class="lbl">Comisión % *</label><input type="number" min="0" max="100" id="br-com" data-numpad="Comisión %" required value="' + (ed ? ed.comision : 50) + '" /></div>' +
+              '</div>' +
+              '<div class="grid grid-2 gap-2">' +
                 '<div><label class="lbl">Estado</label><select id="br-act"><option value="1" ' + (!ed || ed.activo !== false ? 'selected' : '') + '>Activo</option><option value="0" ' + (ed && ed.activo === false ? 'selected' : '') + '>Inactivo</option></select></div>' +
               '</div>' +
               '<div class="flex gap-2 mt-1"><button type="submit" class="btn btn-gold flex-1">Guardar Barbero</button>' +
@@ -1746,12 +1779,13 @@
 
           '<div class="card">' +
             '<h3 class="text-base font-bold mb-3">Staff de Barberos (' + state.barbers.length + ')</h3>' +
-            '<div class="table-wrap"><table><thead><tr><th>Barbero</th><th>Cédula</th><th>Comisión</th><th>Estado</th><th class="text-right">Acciones</th></tr></thead><tbody>' +
+            '<div class="table-wrap"><table><thead><tr><th>Barbero</th><th>Estación</th><th>Cédula</th><th>Comisión</th><th>Estado</th><th class="text-right">Acciones</th></tr></thead><tbody>' +
             state.barbers.map(function (b) {
               return '<tr>' +
                 '<td class="text-xs font-bold">' + esc(b.nombre) + '</td>' +
+                '<td><span class="badge b-gold">&#128188; ' + esc(b.estacion || 'Sin Asignar') + '</span></td>' +
                 '<td class="text-xs text-muted">' + esc(b.cedula) + '</td>' +
-                '<td><span class="badge b-gold">' + b.comision + '%</span></td>' +
+                '<td><span class="badge b-dim">' + b.comision + '%</span></td>' +
                 '<td><span class="badge ' + (b.activo !== false ? 'b-green' : 'b-red') + '">' + (b.activo !== false ? 'Activo' : 'Inactivo') + '</span></td>' +
                 '<td class="text-right">' +
                   '<button type="button" data-action="barb-preset-adv" data-id="' + b.id + '" class="btn btn-out-gold btn-xs">Adelanto</button> ' +
@@ -1906,6 +1940,51 @@
     // =========================================================================
     // 13. MODULE 10: CIERRE DE CAJA
     // =========================================================================
+    
+    function renderOpenBoxModal() {
+      if (!showOpenBoxModal) return '';
+      var denomList = [2000, 1000, 500, 200, 100, 50, 25, 10, 5, 1];
+      var totalCounted = 0;
+      denomList.forEach(function(d) {
+        totalCounted += (Number(denomCounts[d]) || 0) * d;
+      });
+
+      var gridHtml = '<div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:10px; max-height:360px; overflow-y:auto; margin-bottom:14px;">' +
+        denomList.map(function(d) {
+          var qty = Number(denomCounts[d]) || 0;
+          return '<div class="subcard flex justify-between items-center p-2">' +
+            '<div><div class="text-xs font-bold text-gold">RD$ ' + d.toLocaleString('en-US') + '</div><div class="text-xs text-muted">Subtotal: ' + rd(qty * d) + '</div></div>' +
+            '<div class="flex items-center gap-1">' +
+              '<button type="button" data-action="denom-qty" data-denom="' + d + '" data-delta="-1" class="btn btn-dark btn-xs">-</button>' +
+              '<span class="text-xs font-bold" style="min-width:24px; text-align:center;">' + qty + '</span>' +
+              '<button type="button" data-action="denom-qty" data-denom="' + d + '" data-delta="1" class="btn btn-dark btn-xs">+</button>' +
+            '</div>' +
+          '</div>';
+        }).join('') +
+      '</div>';
+
+      return '<div style="position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.82); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(6px);">' +
+        '<div class="card-gold" style="width:100%; max-width:540px; position:relative;">' +
+          '<div class="flex justify-between items-center mb-3">' +
+            '<h3 class="serif text-base font-extrabold text-gold">&#128181; Apertura de Turno — Conteo por Denominaciones RD$</h3>' +
+            '<button type="button" data-action="close-box-modal" class="btn btn-red btn-xs">&#10005;</button>' +
+          '</div>' +
+          gridHtml +
+          '<div class="subcard mb-3 p-3 flex justify-between items-center" style="background:#06080b; border:1.5px solid var(--gold);">' +
+            '<span class="text-xs font-bold uppercase text-muted">Total Fondo Inicial de Caja (RD$):</span>' +
+            '<span class="text-xl font-extrabold text-gold-hi">' + rd(totalCounted) + '</span>' +
+          '</div>' +
+          '<div class="flex justify-between items-center gap-2">' +
+            '<button type="button" data-action="denom-clear" class="btn btn-dark btn-sm">Limpiar Conteo</button>' +
+            '<div class="flex gap-2">' +
+              '<button type="button" data-action="close-box-modal" class="btn btn-dark btn-sm">Cerrar</button>' +
+              '<button type="button" data-action="save-open-box" data-total="' + totalCounted + '" class="btn btn-gold btn-sm">&#10003; Guardar Fondo Inicial</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }
+
     function renderCierre(root) {
       var dSales = state.sales.filter(function (s) { return s.fecha === cierreDate && !s.cierreCajaId; });
       var dAdv = state.advances.filter(function (a) { return a.fecha === cierreDate; });
@@ -1921,13 +2000,16 @@
       var totalAdelantos = dAdv.reduce(function (sum, a) { return sum + (Number(a.monto) || 0); }, 0);
       var efectivoNetoCaja = (Number(fondoInicial) || 0) + vEf - totalAdelantos;
 
-      root.innerHTML = '<div class="flex flex-col gap-4">' +
+      root.innerHTML = '<div class="flex flex-col gap-4">' + renderOpenBoxModal() +
         '<div class="card flex justify-between items-end flex-wrap gap-3">' +
           '<div class="flex gap-3 flex-wrap">' +
             '<div><label class="lbl">Fecha de Cierre</label><input type="date" id="cie-date" value="' + cierreDate + '" style="width:165px;" /></div>' +
             '<div><label class="lbl">Fondo Inicial RD$</label><input type="number" step="0.01" id="cie-fondo" data-numpad="Fondo Inicial RD$" value="' + fondoInicial + '" style="width:165px;" /></div>' +
           '</div>' +
-          '<button type="button" data-action="cierre-close-print" class="btn btn-gold">Cerrar Caja e Imprimir Ticket 80mm</button>' +
+          '<div class="flex gap-2 flex-wrap">' +
+            '<button type="button" data-action="open-box-modal" class="btn btn-out-gold">&#128181; Abrir Caja (Conteo)</button>' +
+            '<button type="button" data-action="cierre-close-print" class="btn btn-gold">Cerrar Caja e Imprimir Ticket 80mm</button>' +
+          '</div>' +
         '</div>' +
 
         '<div class="grid grid-4">' +
@@ -2629,7 +2711,7 @@
 
       // Servicios Actions
       if (act === 'serv-edit') { editServId = id; tempServImg = ''; renderActiveModule(); return; }
-      if (act === 'serv-cancel') { editServId = null; tempServImg = ''; renderActiveModule(); return; }
+      if (act === 'serv-cancel') { editServId = null; renderActiveModule(); return; }
       if (act === 'serv-clear-img') {
         tempServImg = '';
         if (editServId) { var es = state.services.find(function (x) { return x.id === editServId; }); if (es) es.imagen = ''; }
@@ -2702,6 +2784,41 @@
       if (act === 'staff-edit') { editStaffId = id; renderActiveModule(); return; }
       if (act === 'staff-cancel') { editStaffId = null; renderActiveModule(); return; }
       if (act === 'staff-del') { state.staff = state.staff.filter(function (s) { return s.id !== id; }); saveState(); renderActiveModule(); return; }
+
+      // Apertura / Abrir Caja Conteo Modal Actions
+      if (act === 'open-box-modal') { showOpenBoxModal = true; renderActiveModule(); return; }
+      if (act === 'close-box-modal') { showOpenBoxModal = false; renderActiveModule(); return; }
+      if (act === 'denom-qty') {
+        var d = parseInt(actEl.getAttribute('data-denom'), 10);
+        var delta = parseInt(actEl.getAttribute('data-delta'), 10) || 0;
+        denomCounts[d] = Math.max(0, (Number(denomCounts[d]) || 0) + delta);
+        renderActiveModule();
+        return;
+      }
+      if (act === 'denom-clear') {
+        Object.keys(denomCounts).forEach(function(k) { denomCounts[k] = 0; });
+        renderActiveModule();
+        return;
+      }
+      if (act === 'save-open-box') {
+        var totalBox = parseFloat(actEl.getAttribute('data-total')) || 0;
+        fondoInicial = totalBox;
+        showOpenBoxModal = false;
+        saveState();
+        renderActiveModule();
+        toast('Fondo inicial guardado con éxito: ' + rd(totalBox), 'green');
+        return;
+      }
+
+      // Workstation Deletion Action
+      if (act === 'ws-del') {
+        if (!Array.isArray(state.workstations)) state.workstations = [];
+        state.workstations = state.workstations.filter(function (ws) { return ws !== id; });
+        saveState();
+        renderActiveModule();
+        toast('Estación eliminada.', 'green');
+        return;
+      }
 
       // Cierre Actions
       if (act === 'cierre-close-print') { printCierreDirect(); return; }
@@ -2780,6 +2897,21 @@
         activeModule = 'ventas';
         syncShellVisibility();
         toast('Bienvenido, ' + found.nombre, 'green');
+        return;
+      }
+
+      if (type === 'workstation') {
+        var wsNom = document.getElementById('ws-nom').value.trim();
+        if (!wsNom) return;
+        if (!Array.isArray(state.workstations)) state.workstations = [];
+        if (state.workstations.indexOf(wsNom) === -1) {
+          state.workstations.push(wsNom);
+          saveState();
+          renderActiveModule();
+          toast('Estación de trabajo creada con éxito.', 'green');
+        } else {
+          toast('Esta estación ya existe.', 'amber');
+        }
         return;
       }
 
@@ -2875,6 +3007,7 @@
           nombre: document.getElementById('br-nom').value.trim(),
           cedula: document.getElementById('br-ced').value.trim(),
           telefono: document.getElementById('br-tel').value.trim(),
+          estacion: document.getElementById('br-estacion').value,
           comision: parseFloat(document.getElementById('br-com').value) || 50,
           activo: document.getElementById('br-act').value === '1'
         };
