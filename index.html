@@ -572,7 +572,7 @@
 <body>
 
   <!-- =====================================================================
-       1. LOGIN SCREEN (Dark Glassmorphism - Clean, No Demo Hints/Buttons)
+       1. LOGIN SCREEN (Dark Glassmorphism - Clean)
        ===================================================================== -->
   <section id="login-view">
     <div class="login-card">
@@ -735,13 +735,6 @@
       return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     }
     var TODAY = todayISO();
-    function shiftISODate(isoStr, deltaDays) {
-      var parts = (isoStr || TODAY).split('-');
-      var d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-      d.setDate(d.getDate() + deltaDays);
-      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    }
-
 
     function rd(n) {
       return 'RD$ ' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -788,8 +781,8 @@
       { id: 'productos', label: 'Productos', sub: 'Categorías, imágenes, márgenes y ajuste rápido de stock' },
       { id: 'servicios', label: 'Servicios', sub: 'Catálogo de cortes, barba y combos con imágenes' },
       { id: 'barberos', label: 'Estaciones y Barberos', sub: 'Staff, estaciones y adelantos de sueldo con recibo 80mm' },
-      { id: 'reporte_barberos', label: 'Reporte de Barberos', sub: 'Desglose de ventas, comisiones y tickets individuales 80mm' },
-      { id: 'cierre', label: 'Cierre de Caja', sub: 'Arqueo diario, adelantos deducidos y ticket 80mm' },
+      { id: 'reporte_barberos', label: 'Reporte de Barberos', sub: 'Desglose de ventas, comisiones, liquidación e historial de pagos' },
+      { id: 'cierre', label: 'Cierre de Caja', sub: 'Arqueo diario, apertura por denominaciones y ticket 80mm' },
       { id: 'configuracion', label: 'Configuración', sub: 'Ticket térmico (80mm/58mm) y Servidor Nube Firebase' },
       { id: 'usuarios', label: 'Control de Usuario', sub: 'Cuentas de acceso y permisos por módulo' }
     ];
@@ -827,9 +820,9 @@
           { id: 'cat3', nombre: 'Aftershave & Colonias' }
         ],
         products: [
-          { id: 'p1', categoryId: 'cat1', nombre: 'Pomada Gold Label Matte 100g', costo: 320, precio: 750, stock: 16, imagen: '' },
-          { id: 'p2', categoryId: 'cat2', nombre: 'Aceite Clásico 1963 Barba 30ml', costo: 260, precio: 650, stock: 12, imagen: '' },
-          { id: 'p3', categoryId: 'cat3', nombre: 'Loción Aftershave Mentolada', costo: 300, precio: 700, stock: 4, imagen: '' }
+          { id: 'p1', categoryId: 'cat1', nombre: 'Pomada Gold Label Matte 100g', costo: 320, precio: 750, stock: 16, stockMin: 5, imagen: '' },
+          { id: 'p2', categoryId: 'cat2', nombre: 'Aceite Clásico 1963 Barba 30ml', costo: 260, precio: 650, stock: 12, stockMin: 5, imagen: '' },
+          { id: 'p3', categoryId: 'cat3', nombre: 'Loción Aftershave Mentolada', costo: 300, precio: 700, stock: 4, stockMin: 5, imagen: '' }
         ],
         services: [
           { id: 's1', nombre: 'Corte Clásico / Degradado (Fade)', duracion: 35, precio: 600, descripcion: 'Corte con terminación a navaja y lavado express', imagen: '' },
@@ -897,6 +890,8 @@
         state = Object.assign(defaultState(), parsed);
         state.receipt = Object.assign(defaultState().receipt, parsed.receipt || {});
         state.cloud = Object.assign(defaultState().cloud, parsed.cloud || {});
+        if (!Array.isArray(state.workstations)) state.workstations = defaultState().workstations;
+        if (!Array.isArray(state.liquidations)) state.liquidations = [];
         if (!Array.isArray(state.users) || state.users.length === 0) {
           state.users = defaultState().users;
         } else {
@@ -953,6 +948,9 @@
     var posPayMethod = 'Efectivo';
     var posCashReceived = '';
 
+    var tiketFrom = TODAY;
+    var tiketTo = TODAY;
+
     var dashFrom = TODAY;
     var dashTo = TODAY;
     var repFrom = TODAY;
@@ -968,8 +966,6 @@
 
     var editServId = null;
     var tempServImg = '';
-
-    
 
     var editBarberId = null;
     var advBarberPreset = '';
@@ -1145,7 +1141,7 @@
           return !q || s.nombre.toLowerCase().indexOf(q) !== -1 || (s.descripcion || '').toLowerCase().indexOf(q) !== -1;
         }).forEach(function (s) {
           var thumb = s.imagen
-            ? '<img src="' + s.imagen + '" class="pos-thumb" onerror="this.style.display='none'"/>'
+            ? '<img src="' + s.imagen + '" class="pos-thumb" onerror="this.style.display=\'none\'"/>'
             : '<div class="pos-thumb-svg">' + placeholderIconSVG('servicio') + '</div>';
           cardList.push('<button type="button" data-action="cart-add" data-tipo="servicio" data-id="' + s.id + '" class="pos-card">' +
             '<div>' + thumb +
@@ -1166,7 +1162,7 @@
           var out = p.stock <= 0;
           var stBadge = out ? 'b-red' : (p.stock <= 5 ? 'b-amber' : 'b-green');
           var thumb = p.imagen
-            ? '<img src="' + p.imagen + '" class="pos-thumb" onerror="this.style.display='none'"/>'
+            ? '<img src="' + p.imagen + '" class="pos-thumb" onerror="this.style.display=\'none\'"/>'
             : '<div class="pos-thumb-svg">' + placeholderIconSVG('producto') + '</div>';
           cardList.push('<button type="button" data-action="cart-add" data-tipo="producto" data-id="' + p.id + '" class="pos-card" ' + (out ? 'disabled' : '') + '>' +
             '<div>' + thumb +
@@ -1288,13 +1284,9 @@
       '</div>';
     }
 
-
     // =========================================================================
     // 4B. MODULE 1B: TIKET (TICKETS DEL TURNO, SUMA TOTAL Y ELIMINAR ADMIN)
     // =========================================================================
-    var tiketFrom = TODAY;
-    var tiketTo = TODAY;
-
     function renderTiket(root) {
       var isAdmin = currentUser && (currentUser.rol === 'Administrador' || currentUser.username === 'admin');
       var turnSales = state.sales.filter(function (s) { return (!tiketFrom || s.fecha >= tiketFrom) && (!tiketTo || s.fecha <= tiketTo); });
@@ -1312,7 +1304,7 @@
         else totalEf += t;
       });
 
-      root.innerHTML = '<div class="flex flex-col gap-4">' + renderOpenBoxModal() +
+      root.innerHTML = '<div class="flex flex-col gap-4">' +
         '<div class="card flex justify-between items-center flex-wrap gap-3">' +
           '<div>' +
             '<h3 class="text-base font-bold text-gold">Tickets Vendidos &amp; Rango de Fechas</h3>' +
@@ -1356,7 +1348,7 @@
                 '<th>Ticket</th>' +
                 '<th>Fecha / Hora</th>' +
                 '<th>Cliente</th>' +
-                '<th>Barbero</th>' +
+                '<th>Barbero / Estación</th>' +
                 '<th>Detalle</th>' +
                 '<th>Pago</th>' +
                 '<th class="text-right">Total</th>' +
@@ -1366,15 +1358,17 @@
                 var itemsSummary = (s.items || []).map(function (it) {
                   return it.cantidad + 'x ' + esc(it.nombre);
                 }).join(', ');
+                var bObj = state.barbers.find(function(x) { return x.id === s.barberoId; });
+                var stText = (bObj && bObj.estacion) ? ' [' + bObj.estacion + ']' : '';
                 var canCancelToday = s.fecha === TODAY;
-        var delBtn = (isAdmin && canCancelToday)
+                var delBtn = (isAdmin && canCancelToday)
                   ? ' <button type="button" data-action="tiket-del" data-id="' + esc(s.id) + '" class="btn btn-red btn-xs">Eliminar</button>'
                   : '';
                 return '<tr>' +
                   '<td class="mono font-bold text-gold text-xs">' + esc(s.id) + '</td>' +
                   '<td class="text-xs">' + esc(s.fecha || '') + ' ' + esc(s.hora || '') + '</td>' +
                   '<td class="text-xs font-bold">' + esc(s.clienteNombre) + '</td>' +
-                  '<td class="text-xs">' + esc(s.barberoNombre) + '</td>' +
+                  '<td class="text-xs">' + esc(s.barberoNombre + stText) + '</td>' +
                   '<td class="text-xs text-muted" style="max-width:220px;">' + (itemsSummary || '-') + '</td>' +
                   '<td><span class="badge b-dim">' + esc(s.metodoPago) + '</span></td>' +
                   '<td class="text-right text-xs font-bold text-green">' + rd(s.total) + '</td>' +
@@ -1397,7 +1391,6 @@
     // 5. MODULE 2: DASHBOARD
     // =========================================================================
     function renderDashboard(root) {
-      // 1. Financial Summary KPIs (for dashFrom to dashTo range)
       var daySales = state.sales.filter(function (s) { return (!dashFrom || s.fecha >= dashFrom) && (!dashTo || s.fecha <= dashTo); });
       var dayAdv = state.advances.filter(function (a) { return (!dashFrom || a.fecha >= dashFrom) && (!dashTo || a.fecha <= dashTo); });
 
@@ -1425,7 +1418,6 @@
         return { nombre: name, total: byBarber[name] };
       }).sort(function (a, b) { return b.total - a.total; });
 
-      // 2. Historical Reports Filter (from Reportes module: repFrom, repTo, repPay)
       var filtered = state.sales.filter(function (s) {
         var inRange = (!repFrom || s.fecha >= repFrom) && (!repTo || s.fecha <= repTo);
         var inPay = repPay === 'Todos' || s.metodoPago === repPay;
@@ -1441,7 +1433,6 @@
       });
 
       root.innerHTML = '<div class="flex flex-col gap-4">' +
-        // --- SECTION A: RESUMEN FINANCIERO ---
         '<div class="card flex justify-between items-center flex-wrap gap-3">' +
           '<div>' +
             '<h3 class="text-base font-bold text-gold">Resumen Financiero &amp; Rango de Fechas</h3>' +
@@ -1479,7 +1470,6 @@
           '</div>' +
         '</div>' +
 
-        // --- SECTION B: REPORTE DE VENTAS POR RANGO DE FECHAS, REIMPRESIÓN Y CSV ---
         '<div class="card-gold flex justify-between items-end flex-wrap gap-3 mt-2">' +
           '<div>' +
             '<h3 class="text-base font-bold text-gold mb-2">Reporte Historial de Ventas &amp; Reimpresión</h3>' +
@@ -1507,14 +1497,16 @@
 
         '<div class="card">' +
           '<h4 class="text-sm font-bold text-gold mb-3">Detalle de Ventas Filtradas (' + repFrom + ' al ' + repTo + ')</h4>' +
-          '<div class="table-wrap"><table><thead><tr><th>Ticket</th><th>Fecha / Hora</th><th>Cliente</th><th>Le Atendió</th><th>Pago</th><th class="text-right">Total</th><th class="text-right">Acción</th></tr></thead><tbody>' +
+          '<div class="table-wrap"><table><thead><tr><th>Ticket</th><th>Fecha / Hora</th><th>Cliente</th><th>Le Atendieron En</th><th>Pago</th><th class="text-right">Total</th><th class="text-right">Acción</th></tr></thead><tbody>' +
           (filtered.length === 0 ? '<tr><td colspan="7" class="text-center text-muted p-4">No hay ventas en el rango seleccionado.</td></tr>' :
           filtered.map(function (s) {
+            var bObj = state.barbers.find(function(x) { return x.id === s.barberoId; });
+            var stText = (bObj && bObj.estacion) ? '[' + bObj.estacion + '] ' : '';
             return '<tr>' +
               '<td class="mono font-bold text-gold text-xs">' + esc(s.id) + '</td>' +
               '<td class="text-xs">' + esc(s.fecha) + ' ' + esc(s.hora || '') + '</td>' +
               '<td class="text-xs font-bold">' + esc(s.clienteNombre) + '</td>' +
-              '<td class="text-xs">' + esc(s.barberoNombre) + '</td>' +
+              '<td class="text-xs">' + esc(stText + s.barberoNombre) + '</td>' +
               '<td><span class="badge b-dim">' + esc(s.metodoPago) + '</span></td>' +
               '<td class="text-right text-xs font-bold text-green">' + rd(s.total) + '</td>' +
               '<td class="text-right"><button type="button" data-action="print-sale" data-id="' + s.id + '" class="btn btn-out-gold btn-xs">&#128424; Imprimir 80mm</button></td>' +
@@ -1715,18 +1707,34 @@
     }
 
     // =========================================================================
-    // 9. MODULE 6: REPORTES
-    // =========================================================================
-    
-
-    // =========================================================================
-    // 10. MODULE 7: BARBEROS + ADELANTO DE SUELDO (IMPRESIÓN DIRECTA 80MM)
+    // 10. MODULE 7: ESTACIONES Y BARBEROS + ADELANTO DE SUELDO
     // =========================================================================
     function renderBarberos(root) {
       var ed = editBarberId ? state.barbers.find(function (b) { return b.id === editBarberId; }) : null;
       var selAdvBarber = advBarberPreset || (state.barbers[0] ? state.barbers[0].id : '');
+      if (!Array.isArray(state.workstations)) state.workstations = ['Estación 1', 'Estación 2', 'Estación 3', 'Estación VIP'];
 
       root.innerHTML = '<div class="flex flex-col gap-4">' +
+        // --- SECCIÓN 1: GESTIÓN DE ESTACIONES DE TRABAJO ---
+        '<div class="card">' +
+          '<div class="flex justify-between items-center flex-wrap gap-2 mb-3">' +
+            '<div><h3 class="text-sm font-bold text-gold">&#128188; Gestión de Estaciones de Trabajo</h3><p class="text-xs text-muted">Crea o elimina las estaciones o sillas disponibles en la barbería</p></div>' +
+            '<form data-form="workstation" class="flex gap-2 items-center">' +
+              '<input type="text" id="ws-nom" required placeholder="Ej. Estación 4, Silla VIP..." style="width:210px;" />' +
+              '<button type="submit" class="btn btn-gold btn-sm">+ Crear Estación</button>' +
+            '</form>' +
+          '</div>' +
+          '<div class="flex gap-2 flex-wrap">' +
+            state.workstations.map(function (ws) {
+              return '<div class="subcard inline-flex items-center gap-2 p-2">' +
+                '<span class="text-xs font-bold text-gold">&#128188; ' + esc(ws) + '</span>' +
+                '<button type="button" data-action="ws-del" data-id="' + esc(ws) + '" class="btn btn-red btn-xs">X</button>' +
+              '</div>';
+            }).join('') +
+          '</div>' +
+        '</div>' +
+
+        // --- SECCIÓN 2: REGISTRO Y LISTADO DE BARBEROS ---
         '<div class="grid grid-split">' +
           '<div class="card">' +
             '<h3 class="text-base font-bold text-gold mb-3">' + (ed ? 'Editar Barbero' : 'Registrar Barbero') + '</h3>' +
@@ -1737,7 +1745,14 @@
                 '<div><label class="lbl">Teléfono</label><input type="text" id="br-tel" value="' + esc(ed ? ed.telefono : '') + '" /></div>' +
               '</div>' +
               '<div class="grid grid-2 gap-2">' +
+                '<div><label class="lbl">Estación de Trabajo *</label><select id="br-estacion">' +
+                  state.workstations.map(function (ws) {
+                    return '<option value="' + esc(ws) + '" ' + (ed && ed.estacion === ws ? 'selected' : '') + '>' + esc(ws) + '</option>';
+                  }).join('') +
+                '</select></div>' +
                 '<div><label class="lbl">Comisión % *</label><input type="number" min="0" max="100" id="br-com" data-numpad="Comisión %" required value="' + (ed ? ed.comision : 50) + '" /></div>' +
+              '</div>' +
+              '<div class="grid grid-2 gap-2">' +
                 '<div><label class="lbl">Estado</label><select id="br-act"><option value="1" ' + (!ed || ed.activo !== false ? 'selected' : '') + '>Activo</option><option value="0" ' + (ed && ed.activo === false ? 'selected' : '') + '>Inactivo</option></select></div>' +
               '</div>' +
               '<div class="flex gap-2 mt-1"><button type="submit" class="btn btn-gold flex-1">Guardar Barbero</button>' +
@@ -1747,12 +1762,13 @@
 
           '<div class="card">' +
             '<h3 class="text-base font-bold mb-3">Staff de Barberos (' + state.barbers.length + ')</h3>' +
-            '<div class="table-wrap"><table><thead><tr><th>Barbero</th><th>Cédula</th><th>Comisión</th><th>Estado</th><th class="text-right">Acciones</th></tr></thead><tbody>' +
+            '<div class="table-wrap"><table><thead><tr><th>Barbero</th><th>Estación</th><th>Cédula</th><th>Comisión</th><th>Estado</th><th class="text-right">Acciones</th></tr></thead><tbody>' +
             state.barbers.map(function (b) {
               return '<tr>' +
                 '<td class="text-xs font-bold">' + esc(b.nombre) + '</td>' +
+                '<td><span class="badge b-gold">&#128188; ' + esc(b.estacion || 'Sin Asignar') + '</span></td>' +
                 '<td class="text-xs text-muted">' + esc(b.cedula) + '</td>' +
-                '<td><span class="badge b-gold">' + b.comision + '%</span></td>' +
+                '<td><span class="badge b-dim">' + b.comision + '%</span></td>' +
                 '<td><span class="badge ' + (b.activo !== false ? 'b-green' : 'b-red') + '">' + (b.activo !== false ? 'Activo' : 'Inactivo') + '</span></td>' +
                 '<td class="text-right">' +
                   '<button type="button" data-action="barb-preset-adv" data-id="' + b.id + '" class="btn btn-out-gold btn-xs">Adelanto</button> ' +
@@ -1765,10 +1781,11 @@
           '</div>' +
         '</div>' +
 
+        // --- SECCIÓN 3: ADELANTOS DE SUELDO / COMISIÓN ---
         '<div class="grid grid-split">' +
           '<div class="card-gold">' +
             '<h3 class="text-base font-bold text-gold mb-2">Adelanto de Sueldo / Comisión</h3>' +
-            '<p class="text-xs text-muted mb-3">Se descuenta automáticamente en el Cierre de Caja e imprime directamente el recibo 80mm para firma.</p>' +
+            '<p class="text-xs text-muted mb-3">Se descuenta automáticamente en el Cierre de Caja y Reporte de Barberos e imprime recibo 80mm para firma.</p>' +
             '<form data-form="advance" class="flex flex-col gap-2">' +
               '<div><label class="lbl">Barbero *</label><select id="ad-barb">' +
                 state.barbers.map(function (b) {
@@ -1786,13 +1803,14 @@
 
           '<div class="card">' +
             '<h3 class="text-base font-bold mb-3">Historial de Adelantos (' + state.advances.length + ')</h3>' +
-            '<div class="table-wrap"><table><thead><tr><th>Ref</th><th>Fecha</th><th>Barbero</th><th>Concepto</th><th class="text-right">Monto</th><th class="text-right">Recibo</th></tr></thead><tbody>' +
+            '<div class="table-wrap"><table><thead><tr><th>Ref</th><th>Fecha</th><th>Barbero</th><th>Concepto</th><th>Estado</th><th class="text-right">Monto</th><th class="text-right">Recibo</th></tr></thead><tbody>' +
             state.advances.map(function (a) {
               return '<tr>' +
                 '<td class="mono text-gold font-bold text-xs">' + esc(a.id) + '</td>' +
                 '<td class="text-xs">' + esc(a.fecha) + '</td>' +
                 '<td class="text-xs font-bold">' + esc(a.barberoNombre) + '</td>' +
                 '<td class="text-xs text-muted">' + esc(a.motivo) + '</td>' +
+                '<td><span class="badge ' + (a.liquidated ? 'b-dim' : 'b-amber') + '">' + (a.liquidated ? 'Liquidado' : 'Pendiente') + '</span></td>' +
                 '<td class="text-right text-xs font-bold text-amber">' + rd(a.monto) + '</td>' +
                 '<td class="text-right"><button type="button" data-action="print-advance" data-id="' + a.id + '" class="btn btn-out-gold btn-xs">&#128424; Imprimir 80mm</button></td>' +
               '</tr>';
@@ -1804,12 +1822,16 @@
     }
 
     // =========================================================================
-    // 11. MODULE 8: REPORTE DE BARBEROS
+    // 11. MODULE 8: REPORTE DE BARBEROS (FECHAS INICIO/CIERRE + LIQUIDACIÓN)
     // =========================================================================
     function renderReporteBarberos(root) {
       var rows = state.barbers.map(function (b) {
-        var bSales = state.sales.filter(function (s) { return s.barberoId === b.id && s.fecha === barbRepDate; });
-        var bAdv = state.advances.filter(function (a) { return a.barberoId === b.id && a.fecha === barbRepDate; });
+        var bSales = state.sales.filter(function (s) {
+          return s.barberoId === b.id && (!barbRepFrom || s.fecha >= barbRepFrom) && (!barbRepTo || s.fecha <= barbRepTo) && !s.liquidated;
+        });
+        var bAdv = state.advances.filter(function (a) {
+          return a.barberoId === b.id && (!barbRepFrom || a.fecha >= barbRepFrom) && (!barbRepTo || a.fecha <= barbRepTo) && !a.liquidated;
+        });
         var countItems = 0;
         var totalVendido = 0;
         bSales.forEach(function (s) {
@@ -1822,92 +1844,80 @@
         return { b: b, countItems: countItems, totalVendido: totalVendido, comisionRD: comisionRD, adelantosRD: adelantosRD, netoPagar: netoPagar };
       });
 
+      var liqList = Array.isArray(state.liquidations) ? state.liquidations : [];
+
       root.innerHTML = '<div class="flex flex-col gap-4">' +
-        '<div class="card flex justify-between items-center flex-wrap gap-2">' +
-          '<div><h3 class="text-base font-bold text-gold">Desglose de Ventas, Comisiones y Rendimiento por Barbero</h3><p class="text-xs text-muted">Consulta la producción diaria e imprime tickets individuales de liquidación 80mm</p></div>' +
-          '<div class="flex items-center gap-2"><label class="lbl mb-0">Fecha del Reporte:</label><input type="date" id="brep-date" value="' + barbRepDate + '" style="width:170px;" /></div>' +
+        '<div class="card flex justify-between items-center flex-wrap gap-3">' +
+          '<div>' +
+            '<h3 class="text-base font-bold text-gold">Desglose de Ventas, Comisiones y Liquidación por Barbero</h3>' +
+            '<p class="text-xs text-muted">Filtra por rango de fechas, imprime ticket o liquida al barbero para dejar la deuda en 0 y comenzar la semana.</p>' +
+          '</div>' +
+          '<div class="flex items-center gap-3 flex-wrap">' +
+            '<div><label class="lbl">Fecha Inicio</label><input type="date" id="brep-from" value="' + barbRepFrom + '" style="width:155px;" /></div>' +
+            '<div><label class="lbl">Fecha Cierre</label><input type="date" id="brep-to" value="' + barbRepTo + '" style="width:155px;" /></div>' +
+            '<button type="button" data-action="brep-today" class="btn btn-out-gold btn-sm" style="align-self:flex-end;">Hoy</button>' +
+          '</div>' +
         '</div>' +
 
         '<div class="card">' +
-          '<div class="table-wrap"><table><thead><tr><th>Barbero</th><th class="text-center">Serv./Art.</th><th class="text-right">Total Vendido</th><th class="text-right">Comisión</th><th class="text-right">Adelantos</th><th class="text-right">Neto a Pagar</th><th class="text-right">Liquidación</th></tr></thead><tbody>' +
+          '<div class="table-wrap"><table><thead><tr><th>Barbero</th><th>Estación</th><th class="text-center">Serv./Art.</th><th class="text-right">Total Vendido</th><th class="text-right">Comisión</th><th class="text-right">Adelantos</th><th class="text-right">Neto a Pagar</th><th class="text-right">Acciones / Liquidación</th></tr></thead><tbody>' +
           rows.map(function (r) {
             return '<tr>' +
               '<td class="text-xs font-bold">' + esc(r.b.nombre) + '</td>' +
+              '<td><span class="badge b-gold">&#128188; ' + esc(r.b.estacion || 'General') + '</span></td>' +
               '<td class="text-center"><span class="badge b-dim">' + r.countItems + '</span></td>' +
               '<td class="text-right text-xs font-bold">' + rd(r.totalVendido) + '</td>' +
               '<td class="text-right text-xs font-bold text-gold">' + rd(r.comisionRD) + ' (' + r.b.comision + '%)</td>' +
               '<td class="text-right text-xs text-amber">-' + rd(r.adelantosRD) + '</td>' +
               '<td class="text-right text-xs font-extrabold text-green">' + rd(r.netoPagar) + '</td>' +
-              '<td class="text-right"><button type="button" data-action="print-barber-rep" data-id="' + r.b.id + '" class="btn btn-out-gold btn-xs">&#128424; Ticket</button></td>' +
+              '<td class="text-right" style="white-space:nowrap;">' +
+                '<button type="button" data-action="print-barber-rep" data-id="' + r.b.id + '" class="btn btn-out-gold btn-xs">&#128424; Ticket</button> ' +
+                '<button type="button" data-action="barber-liquidate" data-id="' + r.b.id + '" class="btn btn-gold btn-xs">&#10003; Liquidar e Imprimir</button>' +
+              '</td>' +
             '</tr>';
           }).join('') +
           '</tbody></table></div>' +
-
-          '<div class="mt-4 pt-3" style="border-top:1px solid var(--border);">' +
-            '<h4 class="text-xs font-bold uppercase text-gold mb-2">Tickets Individuales por Barbero — Fecha Seleccionada (' + barbRepDate + ')</h4>' +
-            '<div class="grid grid-3 gap-2">' +
-              rows.map(function (r) {
-                return '<div class="subcard flex justify-between items-center gap-2">' +
-                  '<div class="min-w-0"><div class="text-xs font-bold truncate">' + esc(r.b.nombre) + '</div><div class="text-xs text-green font-bold">Neto: ' + rd(r.netoPagar) + '</div></div>' +
-                  '<button type="button" data-action="print-barber-rep" data-id="' + r.b.id + '" class="btn btn-gold btn-xs shrink-0">&#128424; Ticket 80mm</button>' +
-                '</div>';
-              }).join('') +
-            '</div>' +
-          '</div>' +
         '</div>' +
-      '</div>';
-    }
 
-    // =========================================================================
-    // 12. MODULE 9: REGISTRO DE PERSONAL
-    // =========================================================================
-    function renderPersonal(root) {
-      var ed = editStaffId ? state.staff.find(function (s) { return s.id === editStaffId; }) : null;
-      root.innerHTML = '<div class="grid grid-split">' +
         '<div class="card-gold">' +
-          '<h3 class="text-base font-bold text-gold mb-3">' + (ed ? 'Editar Personal' : 'Registrar Personal') + '</h3>' +
-          '<form data-form="staff" class="flex flex-col gap-2">' +
-            '<div><label class="lbl">Nombre Completo *</label><input type="text" id="st-nom" required value="' + esc(ed ? ed.nombre : '') + '" /></div>' +
-            '<div class="grid grid-2 gap-2">' +
-              '<div><label class="lbl">Cédula</label><input type="text" id="st-ced" value="' + esc(ed ? ed.cedula : '') + '" /></div>' +
-              '<div><label class="lbl">Cargo / Puesto *</label><input type="text" id="st-car" required value="' + esc(ed ? ed.cargo : '') + '" /></div>' +
-            '</div>' +
-            '<div class="grid grid-2 gap-2">' +
-              '<div><label class="lbl">Teléfono</label><input type="text" id="st-tel" value="' + esc(ed ? ed.telefono : '') + '" /></div>' +
-              '<div><label class="lbl">Sueldo Base RD$</label><input type="number" step="0.01" id="st-sue" data-numpad="Sueldo Base RD$" value="' + (ed ? ed.sueldo : 20000) + '" /></div>' +
-            '</div>' +
-            '<div class="grid grid-2 gap-2">' +
-              '<div><label class="lbl">Horario</label><input type="text" id="st-hor" value="' + esc(ed ? ed.horario : 'Lun-Sáb 9am-6pm') + '" /></div>' +
-              '<div><label class="lbl">Estado</label><select id="st-act"><option value="1" ' + (!ed || ed.activo !== false ? 'selected' : '') + '>Activo</option><option value="0" ' + (ed && ed.activo === false ? 'selected' : '') + '>Inactivo</option></select></div>' +
-            '</div>' +
-            '<div class="flex gap-2 mt-1"><button type="submit" class="btn btn-gold flex-1">Guardar Personal</button>' +
-            (ed ? '<button type="button" data-action="staff-cancel" class="btn btn-dark">Cancelar</button>' : '') + '</div>' +
-          '</form>' +
-        '</div>' +
-
-        '<div class="card">' +
-          '<h3 class="text-base font-bold mb-3">Personal de la Barbería (' + state.staff.length + ')</h3>' +
-          '<div class="table-wrap"><table><thead><tr><th>Nombre</th><th>Cédula</th><th>Cargo</th><th>Teléfono</th><th>Estado</th><th>Sueldo Base</th><th class="text-right">Acciones</th></tr></thead><tbody>' +
-          state.staff.map(function (st) {
-            return '<tr>' +
-              '<td class="text-xs font-bold">' + esc(st.nombre) + '</td>' +
-              '<td class="text-xs text-muted">' + esc(st.cedula || '-') + '</td>' +
-              '<td class="text-xs text-gold">' + esc(st.cargo) + '</td>' +
-              '<td class="text-xs">' + esc(st.telefono || '-') + '</td>' +
-              '<td><span class="badge ' + (st.activo !== false ? 'b-green' : 'b-red') + '">' + (st.activo !== false ? 'Activo' : 'Inactivo') + '</span></td>' +
-              '<td class="text-xs font-bold">' + rd(st.sueldo) + '</td>' +
-              '<td class="text-right"><button type="button" data-action="staff-edit" data-id="' + st.id + '" class="btn btn-dark btn-xs">Editar</button> <button type="button" data-action="staff-del" data-id="' + st.id + '" class="btn btn-red btn-xs">X</button></td>' +
-            '</tr>';
-          }).join('') +
-          '</tbody></table></div>' +
+          '<div class="flex justify-between items-center mb-3">' +
+            '<h4 class="text-sm font-bold text-gold">&#128196; Historial de Liquidaciones Anteriores Guardadas (' + liqList.length + ')</h4>' +
+            '<span class="badge b-green">Registro Permanente de Pagos</span>' +
+          '</div>' +
+          (liqList.length === 0
+            ? '<p class="text-xs text-muted p-4 text-center">Aún no se han registrado liquidaciones de barberos.</p>'
+            : '<div class="table-wrap"><table><thead><tr>' +
+                '<th>Ref. Liq</th>' +
+                '<th>Fecha Pago</th>' +
+                '<th>Período</th>' +
+                '<th>Barbero / Estación</th>' +
+                '<th class="text-right">Generado</th>' +
+                '<th class="text-right">Comisión</th>' +
+                '<th class="text-right">Adelantos</th>' +
+                '<th class="text-right">Neto Pagado</th>' +
+                '<th class="text-right">Comprobante</th>' +
+              '</tr></thead><tbody>' +
+              liqList.map(function (liq) {
+                return '<tr>' +
+                  '<td class="mono text-xs font-bold text-gold">' + esc(liq.id) + '</td>' +
+                  '<td class="text-xs">' + esc(liq.fechaLiquida) + '</td>' +
+                  '<td class="text-xs text-muted">' + esc(liq.desde) + ' al ' + esc(liq.hasta) + '</td>' +
+                  '<td class="text-xs font-bold">' + esc(liq.barberoNombre) + ' <span class="text-muted">(' + esc(liq.estacion || 'General') + ')</span></td>' +
+                  '<td class="text-right text-xs">' + rd(liq.totalVendido) + '</td>' +
+                  '<td class="text-right text-xs text-gold">' + rd(liq.comisionRD) + '</td>' +
+                  '<td class="text-right text-xs text-amber">-' + rd(liq.adelantosRD) + '</td>' +
+                  '<td class="text-right text-xs font-extrabold text-green">' + rd(liq.netoPagar) + '</td>' +
+                  '<td class="text-right"><button type="button" data-action="print-liq-history" data-id="' + esc(liq.id) + '" class="btn btn-out-gold btn-xs">&#128424; Reimprimir</button></td>' +
+                '</tr>';
+              }).join('') +
+              '</tbody></table></div>') +
         '</div>' +
       '</div>';
     }
 
     // =========================================================================
-    // 13. MODULE 10: CIERRE DE CAJA
+    // 13. MODULE 10: CIERRE DE CAJA & APERTURA POR DENOMINACIONES
     // =========================================================================
-    
     function renderOpenBoxModal() {
       if (!showOpenBoxModal) return '';
       var denomList = [2000, 1000, 500, 200, 100, 50, 25, 10, 5, 1];
@@ -1967,7 +1977,7 @@
       var totalAdelantos = dAdv.reduce(function (sum, a) { return sum + (Number(a.monto) || 0); }, 0);
       var efectivoNetoCaja = (Number(fondoInicial) || 0) + vEf - totalAdelantos;
 
-      root.innerHTML = '<div class="flex flex-col gap-4">' +
+      root.innerHTML = '<div class="flex flex-col gap-4">' + renderOpenBoxModal() +
         '<div class="card flex justify-between items-end flex-wrap gap-3">' +
           '<div class="flex gap-3 flex-wrap">' +
             '<div><label class="lbl">Fecha de Cierre</label><input type="date" id="cie-date" value="' + cierreDate + '" style="width:165px;" /></div>' +
@@ -2045,9 +2055,9 @@
         '</div>' +
 
         '<div class="card flex flex-col items-center">' +
-          '<div class="w-full flex justify-between items-center mb-2"><h4 class="text-sm font-bold">Vista Previa Ticket</h4><span class="badge b-gold">Sin RNC • Le Atendió:</span></div>' +
+          '<div class="w-full flex justify-between items-center mb-2"><h4 class="text-sm font-bold">Vista Previa Ticket</h4><span class="badge b-gold">Sin RNC • Le Atendieron En:</span></div>' +
           '<div style="background:#e5e7eb;padding:14px;border-radius:12px;width:100%;display:flex;justify-content:center;overflow-x:auto;">' +
-            '<div id="cfg-preview-ticket" style="background:#fff;color:#000;width:' + (r.anchoPapel === '58mm' ? '220px' : '302px') + ';padding:14px;font-family:'Courier New',monospace;font-size:' + (r.fontSize || '12px') + ';"></div>' +
+            '<div id="cfg-preview-ticket" style="background:#fff;color:#000;width:' + (r.anchoPapel === '58mm' ? '220px' : '302px') + ';padding:14px;font-family:\'Courier New\',monospace;font-size:' + (r.fontSize || '12px') + ';"></div>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -2094,6 +2104,7 @@
         fecha: TODAY,
         hora: '14:30',
         clienteNombre: 'Roberto Gómez',
+        barberoId: 'b1',
         barberoNombre: 'Carlos Mendoza',
         metodoPago: 'Efectivo',
         items: [{ nombre: 'Combo Gold Label VIP', cantidad: 1, precio: 1000 }],
@@ -2173,15 +2184,13 @@
     }
 
     function buildSaleTicketHtml(sale, uid, r) {
+      var bObj = state.barbers.find(function(x) { return x.id === sale.barberoId; });
+      var st = (bObj && bObj.estacion) ? bObj.estacion : 'Estación';
       return ticketHeaderHtml(uid, r) +
         '<div style="border-top:1px dashed #000;border-bottom:1px dashed #000;padding:6px 0;margin:6px 0;font-size:0.92em;">' +
           '<div style="display:flex;justify-content:space-between;"><span><b>TICKET:</b> ' + esc(sale.id) + '</span><span>' + esc(sale.fecha) + ' ' + esc(sale.hora || '') + '</span></div>' +
           '<div><b>CLIENTE:</b> ' + esc(sale.clienteNombre) + '</div>' +
-          '<div><b>Le Atendieron En:</b> ' + (function() {
-          var bObj = state.barbers.find(function(x) { return x.id === sale.barberoId; });
-          var st = (bObj && bObj.estacion) ? bObj.estacion : 'Estación';
-          return esc(st + ' (' + sale.barberoNombre + ')');
-        })() + '</div>' +
+          '<div><b>Le Atendieron En:</b> ' + esc(st + ' (' + sale.barberoNombre + ')') + '</div>' +
           '<div><b>PAGO:</b> ' + esc(sale.metodoPago) + '</div>' +
         '</div>' +
         '<div style="display:flex;justify-content:space-between;font-weight:700;font-size:0.88em;border-bottom:1px solid #000;padding-bottom:3px;margin-bottom:5px;"><span>DESCRIPCIÓN</span><span>IMPORTE</span></div>' +
@@ -2205,7 +2214,6 @@
       area.innerHTML = innerHtml;
       setTimeout(function () { window.print(); }, 60);
     }
-
 
     function printLowStockReceipt() {
       var lowList = state.products.filter(function(p) { return (Number(p.stock) || 0) <= (Number(p.stockMin) !== undefined ? Number(p.stockMin) : 5); });
@@ -2233,7 +2241,7 @@
       directThermalPrint(html);
     }
 
-        function printSaleDirect(saleId) {
+    function printSaleDirect(saleId) {
       var s = state.sales.find(function (x) { return x.id === saleId; });
       if (!s) return;
       directThermalPrint(buildSaleTicketHtml(s, 'sale-pr', state.receipt));
@@ -2262,8 +2270,8 @@
       var b = state.barbers.find(function (x) { return x.id === barberId; });
       if (!b) return;
       var r = state.receipt;
-      var bSales = state.sales.filter(function (s) { return s.barberoId === b.id && (!barbRepFrom || s.fecha >= barbRepFrom) && (!barbRepTo || s.fecha <= barbRepTo); });
-      var bAdv = state.advances.filter(function (a) { return a.barberoId === b.id && (!barbRepFrom || a.fecha >= barbRepFrom) && (!barbRepTo || a.fecha <= barbRepTo); });
+      var bSales = state.sales.filter(function (s) { return s.barberoId === b.id && (!barbRepFrom || s.fecha >= barbRepFrom) && (!barbRepTo || s.fecha <= barbRepTo) && !s.liquidated; });
+      var bAdv = state.advances.filter(function (a) { return a.barberoId === b.id && (!barbRepFrom || a.fecha >= barbRepFrom) && (!barbRepTo || a.fecha <= barbRepTo) && !a.liquidated; });
       var totV = 0;
       var lines = '';
       bSales.forEach(function (s) {
@@ -2277,7 +2285,7 @@
       var neto = comRD - advRD;
 
       var html = ticketHeaderHtml('brep-pr', r) +
-        '<div style="text-align:center;font-weight:900;border-top:1px dashed #000;border-bottom:1px dashed #000;padding:5px 0;margin:6px 0;">LIQUIDACIÓN DE BARBERO</div>' +
+        '<div style="text-align:center;font-weight:900;border-top:1px dashed #000;border-bottom:1px dashed #000;padding:5px 0;margin:6px 0;">REPORTE DE PRODUCCIÓN BARBERO</div>' +
         '<div style="font-size:0.92em;margin-bottom:6px;">' +
           '<div><b>PERÍODO:</b> ' + esc(barbRepFrom) + ' al ' + esc(barbRepTo) + '</div>' +
           '<div><b>BARBERO:</b> ' + esc(b.nombre) + '</div>' +
@@ -2285,13 +2293,37 @@
           '<div><b>CÉDULA:</b> ' + esc(b.cedula || 'N/A') + '</div>' +
         '</div>' +
         '<div style="font-weight:700;border-bottom:1px solid #000;padding-bottom:2px;margin-bottom:4px;font-size:0.88em;">DETALLE DE SERVICIOS / VENTAS</div>' +
-        (lines || '<div style="font-size:0.9em;">Sin servicios registrados en este período.</div>') +
+        (lines || '<div style="font-size:0.9em;">Sin servicios pendientes en este período.</div>') +
         '<div style="border-top:1px dashed #000;padding-top:5px;margin-top:6px;font-size:0.94em;">' +
           '<div style="display:flex;justify-content:space-between;"><span>Total Generado:</span><b>' + rd(totV) + '</b></div>' +
           '<div style="display:flex;justify-content:space-between;"><span>Comisión (' + b.comision + '%):</span><b>' + rd(comRD) + '</b></div>' +
           '<div style="display:flex;justify-content:space-between;"><span>Adelantos Período:</span><b>-' + rd(advRD) + '</b></div>' +
         '</div>' +
-        '<div style="border-top:2px solid #000;padding-top:6px;margin-top:6px;display:flex;justify-content:space-between;font-weight:900;font-size:1.12em;"><span>NETO LIQUIDADO:</span><span>' + rd(neto) + '</span></div>' +
+        '<div style="border-top:2px solid #000;padding-top:6px;margin-top:6px;display:flex;justify-content:space-between;font-weight:900;font-size:1.12em;"><span>NETO A PAGAR:</span><span>' + rd(neto) + '</span></div>' +
+        '<div style="margin-top:24px;text-align:center;"><div style="border-top:1px solid #000;width:85%;margin:0 auto 3px auto;"></div><b>Firma Conforme Barbero</b></div>' +
+        '<div style="margin-top:20px;text-align:center;"><div style="border-top:1px solid #000;width:85%;margin:0 auto 3px auto;"></div><b>Firma Administración</b></div>';
+      directThermalPrint(html);
+    }
+
+    function printLiquidationRecordDirect(liq) {
+      if (!liq) return;
+      var r = state.receipt;
+      var html = ticketHeaderHtml('liq-pr', r) +
+        '<div style="text-align:center;font-weight:900;border-top:1px dashed #000;border-bottom:1px dashed #000;padding:5px 0;margin:6px 0;">COMPROBANTE DE LIQUIDACIÓN PAGADA</div>' +
+        '<div style="font-size:0.92em;margin-bottom:6px;">' +
+          '<div><b>REF. LIQUIDACIÓN:</b> ' + esc(liq.id) + '</div>' +
+          '<div><b>FECHA PAGO:</b> ' + esc(liq.fechaLiquida) + '</div>' +
+          '<div><b>PERÍODO:</b> ' + esc(liq.desde) + ' al ' + esc(liq.hasta) + '</div>' +
+          '<div><b>BARBERO:</b> ' + esc(liq.barberoNombre) + '</div>' +
+          '<div><b>ESTACIÓN:</b> ' + esc(liq.estacion || 'General') + '</div>' +
+        '</div>' +
+        '<div style="border-top:1px dashed #000;padding-top:5px;margin-top:6px;font-size:0.94em;">' +
+          '<div style="display:flex;justify-content:space-between;"><span>Total Generado:</span><b>' + rd(liq.totalVendido) + '</b></div>' +
+          '<div style="display:flex;justify-content:space-between;"><span>Comisión Ganada:</span><b>' + rd(liq.comisionRD) + '</b></div>' +
+          '<div style="display:flex;justify-content:space-between;"><span>Adelantos Deducidos:</span><b>-' + rd(liq.adelantosRD) + '</b></div>' +
+        '</div>' +
+        '<div style="border-top:2px solid #000;padding-top:6px;margin-top:6px;display:flex;justify-content:space-between;font-weight:900;font-size:1.12em;"><span>NETO LIQUIDADO:</span><span>' + rd(liq.netoPagar) + '</span></div>' +
+        '<div style="text-align:center;font-size:0.85em;margin-top:6px;">*** CUENTA SALDADA EN RD$ 0.00 ***</div>' +
         '<div style="margin-top:24px;text-align:center;"><div style="border-top:1px solid #000;width:85%;margin:0 auto 3px auto;"></div><b>Firma Conforme Barbero</b></div>' +
         '<div style="margin-top:20px;text-align:center;"><div style="border-top:1px solid #000;width:85%;margin:0 auto 3px auto;"></div><b>Firma Administración</b></div>';
       directThermalPrint(html);
@@ -2310,12 +2342,12 @@
       });
       var totV = vEf + vTar + vTra;
       var totA = dAdv.reduce(function (sum, a) { return sum + (Number(a.monto) || 0); }, 0);
-      var netoCaja = (Number(fondoInicial) || 0) + vEf - totA;
+      var fIniSnapshot = Number(fondoInicial) || 0;
+      var netoCaja = fIniSnapshot + vEf - totA;
 
       var closingId = 'CI-' + (100 + state.closings.length + 1);
       state.closings.unshift({ id: closingId, fecha: cierreDate, totalVendido: totV, adelantos: totA, efectivoNeto: netoCaja });
       
-      // Mark these sales as closed for this cash register session so active sales reset to 0
       var closeStamp = 'CLOSED-' + Date.now();
       state.sales.forEach(function (s) {
         if (s.fecha === cierreDate && !s.cierreCajaId) {
@@ -2323,7 +2355,6 @@
         }
       });
 
-      // Reset fondo inicial for the next shift/turn and save
       fondoInicial = 0;
       saveState();
       renderActiveModule();
@@ -2341,7 +2372,7 @@
           '<div><b>TICKETS EMITIDOS:</b> ' + dSales.length + '</div>' +
         '</div>' +
         '<div style="border-top:1px dashed #000;padding-top:5px;font-size:0.94em;">' +
-          '<div style="display:flex;justify-content:space-between;"><span>Fondo Inicial:</span><b>' + rd(fondoInicial) + '</b></div>' +
+          '<div style="display:flex;justify-content:space-between;"><span>Fondo Inicial:</span><b>' + rd(fIniSnapshot) + '</b></div>' +
           '<div style="display:flex;justify-content:space-between;"><span>Ventas Efectivo:</span><b>' + rd(vEf) + '</b></div>' +
           '<div style="display:flex;justify-content:space-between;"><span>Ventas Tarjeta:</span><b>' + rd(vTar) + '</b></div>' +
           '<div style="display:flex;justify-content:space-between;"><span>Transferencias:</span><b>' + rd(vTra) + '</b></div>' +
@@ -2392,6 +2423,8 @@
           state = Object.assign(defaultState(), remoteState);
           state.receipt = Object.assign(defaultState().receipt, remoteState.receipt || {});
           state.cloud = Object.assign(defaultState().cloud, remoteState.cloud || {});
+          if (!Array.isArray(state.workstations)) state.workstations = defaultState().workstations;
+          if (!Array.isArray(state.liquidations)) state.liquidations = [];
           if (Array.isArray(state.users)) {
             state.users.forEach(function (u) {
               if (u.rol === 'Administrador' && Array.isArray(u.modulos) && u.modulos.indexOf('tiket') === -1) {
@@ -2440,17 +2473,14 @@
         var rect = inputEl.getBoundingClientRect();
         pad.style.display = 'block';
         
-        // Posicionarlo a la derecha del input (o flotando justo al lado)
         var leftPos = rect.right + 12;
         var topPos = rect.top;
         
-        // Si se sale de la pantalla por la derecha, colocarlo a la izquierda del input
         if (leftPos + 290 > window.innerWidth) {
           leftPos = rect.left - 292;
         }
         if (leftPos < 10) leftPos = 10;
         
-        // Si se sale por abajo, ajustarlo hacia arriba
         if (topPos + 380 > window.innerHeight) {
           topPos = window.innerHeight - 390;
         }
@@ -2488,19 +2518,16 @@
     });
 
     document.addEventListener('click', function (e) {
-      // Auto-open dropdown calendar when clicking anywhere on a date input
       if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'date') {
         if (typeof e.target.showPicker === 'function') {
           try { e.target.showPicker(); } catch (err) {}
         }
       }
 
-      // Virtual Circular Gold Numeric Keypad Handlers
       var numKey = e.target.closest('[data-val]');
       if (numKey && numKey.closest('#virtual-num-pad')) {
         e.preventDefault();
         if (!activeNumberInput) return;
-        // If activeNumberInput is not currently focused, focus it back
         if (typeof activeNumberInput.focus === 'function') {
           try { activeNumberInput.focus(); } catch (err) {}
         }
@@ -2693,10 +2720,8 @@
       }
       if (act === 'serv-del') { state.services = state.services.filter(function (s) { return s.id !== id; }); saveState(); renderActiveModule(); return; }
 
-      // Tiket Calendar Navigation Actions
+      // Tiket Actions
       if (act === 'tiket-today-all') { tiketFrom = TODAY; tiketTo = TODAY; renderActiveModule(); return; }
-
-      // Tiket Actions (Admin Only Delete for Today's Open Shift)
       if (act === 'tiket-del') {
         var canDel = currentUser && (currentUser.rol === 'Administrador' || currentUser.username === 'admin');
         if (!canDel) {
@@ -2709,7 +2734,6 @@
           toast('Solo se pueden cancelar tickets del turno abierto de hoy (' + TODAY + ').', 'amber');
           return;
         }
-        if (!window.confirm('¿Seguro que deseas eliminar el ticket ' + id + ' por ' + rd(saleToDel.total) + '?')) return;
         (saleToDel.items || []).forEach(function (it) {
           if (it.tipo === 'producto') {
             var pr = state.products.find(function (p) { return p.id === it.id; });
@@ -2726,18 +2750,16 @@
       // Low Stock Alert Action
       if (act === 'print-low-stock') { printLowStockReceipt(); return; }
 
-      // Reportes (print-sale retained, csv removed)
+      // Dashboard & Reportes
       if (act === 'dash-today') { dashFrom = TODAY; dashTo = TODAY; repFrom = TODAY; repTo = TODAY; renderActiveModule(); return; }
       if (act === 'print-sale') { printSaleDirect(id); return; }
       if (act === 'rep-csv') {
         var rows = state.sales.filter(function (s) {
           return (!repFrom || s.fecha >= repFrom) && (!repTo || s.fecha <= repTo) && (repPay === 'Todos' || s.metodoPago === repPay);
         });
-        var csv = 'Ticket,Fecha,Hora,Cliente,Barbero,Pago,Total
-' + rows.map(function (s) {
+        var csv = 'Ticket,Fecha,Hora,Cliente,Barbero,Pago,Total\n' + rows.map(function (s) {
           return [s.id, s.fecha, s.hora, '"' + s.clienteNombre + '"', '"' + s.barberoNombre + '"', s.metodoPago, s.total].join(',');
-        }).join('
-');
+        }).join('\n');
         var a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
         a.download = 'Reportes_GoldLabel_' + repFrom + '_' + repTo + '.csv';
@@ -2745,7 +2767,7 @@
         return;
       }
 
-      // Barberos & Adelantos Actions
+      // Barberos & Estaciones Actions
       if (act === 'barb-edit') { editBarberId = id; renderActiveModule(); return; }
       if (act === 'barb-cancel') { editBarberId = null; renderActiveModule(); return; }
       if (act === 'barb-del') { state.barbers = state.barbers.filter(function (b) { return b.id !== id; }); saveState(); renderActiveModule(); return; }
@@ -2793,22 +2815,21 @@
         };
         state.liquidations.unshift(liqRecord);
 
-        // Mark sales and advances as liquidated so they reset to 0 debt
         bSales.forEach(function(s) { s.liquidated = true; });
         bAdv.forEach(function(a) { a.liquidated = true; });
 
         saveState();
         renderActiveModule();
         toast('Barbero ' + b.nombre + ' liquidado con éxito (Deuda en 0).', 'green');
-        printBarberReportDirect(b.id);
+        printLiquidationRecordDirect(liqRecord);
         return;
       }
       if (act === 'print-barber-rep') { printBarberReportDirect(id); return; }
-
-      // Personal Actions
-      if (act === 'staff-edit') { editStaffId = id; renderActiveModule(); return; }
-      if (act === 'staff-cancel') { editStaffId = null; renderActiveModule(); return; }
-      if (act === 'staff-del') { state.staff = state.staff.filter(function (s) { return s.id !== id; }); saveState(); renderActiveModule(); return; }
+      if (act === 'print-liq-history') {
+        var liqObj = (state.liquidations || []).find(function (x) { return x.id === id; });
+        if (liqObj) printLiquidationRecordDirect(liqObj);
+        return;
+      }
 
       // Apertura / Abrir Caja Conteo Modal Actions
       if (act === 'open-box-modal') { showOpenBoxModal = true; renderActiveModule(); return; }
@@ -2847,6 +2868,7 @@
           fecha: TODAY,
           hora: '12:00',
           clienteNombre: 'Cliente de Prueba',
+          barberoId: 'b1',
           barberoNombre: 'Carlos Mendoza',
           metodoPago: 'Efectivo',
           items: [{ nombre: 'Corte Clásico / Degradado', cantidad: 1, precio: 600 }],
@@ -3067,30 +3089,6 @@
         return;
       }
 
-      if (type === 'staff') {
-        var objSt = {
-          nombre: document.getElementById('st-nom').value.trim(),
-          cedula: document.getElementById('st-ced').value.trim(),
-          cargo: document.getElementById('st-car').value.trim(),
-          telefono: document.getElementById('st-tel').value.trim(),
-          sueldo: parseFloat(document.getElementById('st-sue').value) || 0,
-          horario: document.getElementById('st-hor').value.trim(),
-          activo: document.getElementById('st-act').value === '1',
-          fechaIngreso: TODAY
-        };
-        if (editStaffId) {
-          var ist = state.staff.findIndex(function (s) { return s.id === editStaffId; });
-          if (ist >= 0) state.staff[ist] = Object.assign({}, state.staff[ist], objSt);
-          editStaffId = null;
-        } else {
-          state.staff.push(Object.assign({ id: 'st' + Date.now() }, objSt));
-        }
-        saveState();
-        renderActiveModule();
-        toast('Personal guardado.', 'green');
-        return;
-      }
-
       if (type === 'ticket-cfg') {
         state.receipt.nombreNegocio = document.getElementById('cfg-nom').value.trim();
         state.receipt.eslogan = document.getElementById('cfg-esl').value.trim();
@@ -3142,8 +3140,6 @@
         var screen = document.getElementById('num-pad-screen');
         if (screen) screen.textContent = e.target.value || '0';
       }
-      
-      
       if (id === 'pos-search-inp') { posSearch = e.target.value; posPage = 1; renderActiveModule(); var el = document.getElementById('pos-search-inp'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } return; }
       if (id === 'pos-client-txt') { posClientWalkin = e.target.value; return; }
       if (id === 'pos-cash-inp') {
