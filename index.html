@@ -907,28 +907,28 @@
         headers: getWeyNubeHeaders(true),
         body: JSON.stringify(payloadObj)
       }).then(function (res) {
-        if (!res.ok) {
-          return fetch(endpointUrl, {
-            method: 'POST',
-            headers: getWeyNubeHeaders(true),
-            body: JSON.stringify(payloadObj)
-          });
-        }
-        return res;
+        if (res && res.ok) return res;
+        return fetch(endpointUrl, {
+          method: 'POST',
+          headers: getWeyNubeHeaders(true),
+          body: JSON.stringify(payloadObj)
+        });
       });
     }
 
     function pushStateToWeyNube(manual) {
       if (isApplyingRemote) return;
       var baseUrl = getWeyNubeBaseUrl();
-      var stamp = state.updatedAt || new Date().toISOString();
+      var stamp = new Date().toISOString();
       state.updatedAt = stamp;
       state.cloud.enabled = true;
       state.cloud.serverUrl = WEYNUBE_URL;
       safeSet(STORAGE_KEY, JSON.stringify(state));
 
       var endpointUrl = baseUrl + '/api/db/' + encodeURIComponent(WEYNUBE_DOC_ID);
-      sendWeyNubePayload(endpointUrl, { data: state, updatedAt: stamp }).then(function (res) {
+      var bodyToSend = Object.assign({}, state, { data: state, updatedAt: stamp });
+
+      sendWeyNubePayload(endpointUrl, bodyToSend).then(function (res) {
         if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 0));
         cloudConnected = true;
         pendingCloudSync = false;
@@ -936,11 +936,11 @@
         safeSet(STORAGE_KEY, JSON.stringify(state));
         updateCloudPill();
         if (activeModule === 'configuracion') renderActiveModule();
-        if (manual) toast('Datos sincronizados en WeyNube correctamente.', 'green');
-      }).catch(function () {
+        if (manual) toast('Datos subidos a WeyNube correctamente.', 'green');
+      }).catch(function (err) {
         pendingCloudSync = false;
         checkWeyNubeHeartbeat();
-        if (manual) toast('Guardado localmente (revisando conexión WeyNube).', 'amber');
+        if (manual) toast('Guardado localmente (no se pudo subir a WeyNube: ' + (err && err.message ? err.message : 'revisa servidor') + ').', 'amber');
       });
     }
 
@@ -2432,14 +2432,16 @@
         state.cloud.lastSync = new Date().toLocaleString('es-DO');
         safeSet(STORAGE_KEY, JSON.stringify(state));
         updateCloudPill();
-        var remoteState = (remoteData && remoteData.data) ? remoteData.data : remoteData;
+        var remoteState = (remoteData && remoteData.data && Array.isArray(remoteData.data.users))
+          ? remoteData.data
+          : remoteData;
         if (!remoteState || typeof remoteState !== 'object' || !Array.isArray(remoteState.users)) {
-          pushStateToWeyNube(false);
+          if (manual) toast('WeyNube conectado, pero aún no tiene datos guardados.', 'amber');
           return;
         }
         var localStamp = state.updatedAt || '';
         var remoteStamp = remoteState.updatedAt || '';
-        if (!manual && localStamp && (!remoteStamp || remoteStamp <= localStamp)) {
+        if (!manual && localStamp && remoteStamp && remoteStamp <= localStamp) {
           return;
         }
 
