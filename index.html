@@ -686,11 +686,18 @@
     // 0. WEYNUBE AUTOMATIC CLOUD REPOSITORY CONFIGURATION (ZERO-SETUP)
     // =========================================================================
     var WEYNUBE_URL = "https://jordan.tail73437e.ts.net";
-    var WEYNUBE_DOC_ID = "gold_label_barber";
+    var WEYNUBE_DOC_ID = "goldlabelbarber";
+    var WEYNUBE_TOKEN = "WeyNube2026";
     var cloudConnected = false;
     var pendingCloudSync = false;
     var lastLocalSaveTime = 0;
     var isApplyingRemote = false;
+
+    function getWeyNubeHeaders(isPost) {
+      var h = { 'x-weynube-token': WEYNUBE_TOKEN };
+      if (isPost) h['Content-Type'] = 'application/json';
+      return h;
+    }
 
     // =========================================================================
     // 1. SAFE PERSISTENCE & CONSTANTS
@@ -894,6 +901,23 @@
       return WEYNUBE_URL.replace(/\/+$/, '');
     }
 
+    function sendWeyNubePayload(endpointUrl, payloadObj) {
+      return fetch(endpointUrl, {
+        method: 'PATCH',
+        headers: getWeyNubeHeaders(true),
+        body: JSON.stringify(payloadObj)
+      }).then(function (res) {
+        if (res.status === 404 || res.status === 405) {
+          return fetch(endpointUrl, {
+            method: 'POST',
+            headers: getWeyNubeHeaders(true),
+            body: JSON.stringify(payloadObj)
+          });
+        }
+        return res;
+      });
+    }
+
     function pushStateToWeyNube(manual) {
       if (isApplyingRemote) return;
       var baseUrl = getWeyNubeBaseUrl();
@@ -903,12 +927,9 @@
       state.cloud.serverUrl = WEYNUBE_URL;
       safeSet(STORAGE_KEY, JSON.stringify(state));
 
-      fetch(baseUrl + '/api/db/' + encodeURIComponent(WEYNUBE_DOC_ID), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(state)
-      }).then(function (res) {
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+      var endpointUrl = baseUrl + '/api/db/' + encodeURIComponent(WEYNUBE_DOC_ID);
+      sendWeyNubePayload(endpointUrl, { data: state, updatedAt: stamp }).then(function (res) {
+        if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 0));
         cloudConnected = true;
         pendingCloudSync = false;
         state.cloud.lastSync = new Date().toLocaleString('es-DO');
@@ -917,9 +938,9 @@
         if (manual) toast('Datos sincronizados en WeyNube correctamente.', 'green');
       }).catch(function () {
         cloudConnected = false;
-        pendingCloudSync = true;
+        pendingCloudSync = false;
         updateCloudPill();
-        if (manual) toast('Sin conexión con WeyNube ahora (se subirá automáticamente al reconectar).', 'amber');
+        if (manual) toast('Sin conexión con WeyNube ahora (guardado local activo).', 'amber');
       });
     }
 
@@ -2382,7 +2403,8 @@
       var baseUrl = getWeyNubeBaseUrl();
 
       fetch(baseUrl + '/api/db/' + encodeURIComponent(WEYNUBE_DOC_ID), {
-        method: 'GET'
+        method: 'GET',
+        headers: getWeyNubeHeaders(false)
       }).then(function (res) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.json();
@@ -3308,4 +3330,3 @@
   </script>
 </body>
 </html>
-
