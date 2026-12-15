@@ -901,19 +901,44 @@
       return WEYNUBE_URL.replace(/\/+$/, '');
     }
 
-    function sendWeyNubePayload(endpointUrl, payloadObj) {
-      return fetch(endpointUrl, {
-        method: 'PATCH',
+    function tryWriteEndpoint(url, method, payloadObj) {
+      return fetch(url, {
+        method: method,
         headers: getWeyNubeHeaders(true),
         body: JSON.stringify(payloadObj)
-      }).then(function (res) {
-        if (res && res.ok) return res;
-        return fetch(endpointUrl, {
-          method: 'POST',
-          headers: getWeyNubeHeaders(true),
-          body: JSON.stringify(payloadObj)
-        });
       });
+    }
+
+    function sendWeyNubePayload(endpointUrl, payloadObj) {
+      var baseUrl = getWeyNubeBaseUrl();
+      var docId = encodeURIComponent(WEYNUBE_DOC_ID);
+      var candidates = [
+        { url: endpointUrl, method: 'PATCH', body: payloadObj },
+        { url: endpointUrl, method: 'POST', body: payloadObj },
+        { url: endpointUrl, method: 'PUT', body: payloadObj },
+        { url: baseUrl + '/api/db', method: 'POST', body: Object.assign({ id: WEYNUBE_DOC_ID, clave: WEYNUBE_DOC_ID, datos: payloadObj.data }, payloadObj) },
+        { url: baseUrl + '/api/db', method: 'PATCH', body: Object.assign({ id: WEYNUBE_DOC_ID, clave: WEYNUBE_DOC_ID, datos: payloadObj.data }, payloadObj) },
+        { url: baseUrl + '/db/' + docId, method: 'POST', body: payloadObj },
+        { url: baseUrl + '/db/' + docId, method: 'PATCH', body: payloadObj }
+      ];
+
+      function runIdx(i) {
+        if (i >= candidates.length) {
+          return Promise.resolve({ ok: false, status: 404 });
+        }
+        var c = candidates[i];
+        return tryWriteEndpoint(c.url, c.method, c.body).then(function (res) {
+          if (res && res.ok) return res;
+          if (res && res.status && res.status !== 404 && res.status !== 405 && i >= 1) {
+            return res;
+          }
+          return runIdx(i + 1);
+        }).catch(function () {
+          return runIdx(i + 1);
+        });
+      }
+
+      return runIdx(0);
     }
 
     function pushStateToWeyNube(manual) {
