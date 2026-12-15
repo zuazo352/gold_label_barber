@@ -2072,17 +2072,18 @@
         '</div>' +
       '</div>';
 
+      var isOnlineNow = (navigator.onLine !== false) && cloudConnected;
       var tab2 = '<div class="card-gold">' +
         '<div class="flex justify-between items-center flex-wrap gap-2 mb-2">' +
-          '<h3 class="serif text-lg font-extrabold text-gold">&#9729; WeyNube Automático (Enlazado)</h3>' +
-          '<span class="badge ' + (cloudConnected ? 'b-green' : 'b-gold') + '">' + (cloudConnected ? '&#9729; WeyNube Activo en Vivo' : '&#9729; Sincronización Automática Lista') + '</span>' +
+          '<h3 class="serif text-lg font-extrabold text-gold">&#9729; Estado de Conexión WeyNube</h3>' +
+          '<span class="badge ' + (isOnlineNow ? 'b-green' : 'b-red') + '">' + (isOnlineNow ? '&#9729; WeyNube Online' : '&#9729; WeyNube Offline') + '</span>' +
         '</div>' +
-        '<p class="text-xs text-muted mb-3">El sistema está vinculado de forma <b>100% automática</b> a tu repositorio <b>WeyNube</b> (<span class="mono text-gold">' + WEYNUBE_URL + '</span>). Cada venta, producto, estación o usuario se guarda localmente al instante y se sincroniza automáticamente en segundo plano sin configuración manual.</p>' +
+        '<p class="text-xs text-muted mb-3">Servidor enlazado: <span class="mono text-gold">' + WEYNUBE_URL + '</span>. Muestra en tiempo real si el servidor está <b>Online</b> o <b>Offline</b> y mantiene el respaldo local activo.</p>' +
         '<div class="grid grid-2 gap-2 mb-3">' +
-          '<button type="button" data-action="wn-force-push" class="btn btn-gold w-full">&#128260; Sincronizar Ahora (Subir a WeyNube)</button>' +
+          '<button type="button" data-action="wn-force-push" class="btn btn-gold w-full">&#128260; Subir Cambios a WeyNube</button>' +
           '<button type="button" data-action="wn-force-pull" class="btn btn-out-gold w-full">&#9729; Actualizar desde WeyNube</button>' +
         '</div>' +
-        (c.lastSync ? '<p class="text-xs text-muted text-center mb-3">Última sincronización automática: <b class="text-gold">' + esc(c.lastSync) + '</b></p>' : '') +
+        (c.lastSync ? '<p class="text-xs text-muted text-center mb-3">Última sincronización: <b class="text-gold">' + esc(c.lastSync) + '</b></p>' : '') +
         '<div class="pt-3 flex justify-between items-center flex-wrap gap-2" style="border-top:1px solid var(--border);">' +
           '<span class="text-xs text-muted">Respaldo Local (.JSON):</span>' +
           '<div class="flex gap-2">' +
@@ -2382,15 +2383,13 @@
     function updateCloudPill() {
       var pill = document.getElementById('cloud-status-pill');
       if (!pill) return;
-      if (cloudConnected && !pendingCloudSync) {
+      var isOnlineNow = (navigator.onLine !== false) && cloudConnected;
+      if (isOnlineNow) {
         pill.className = 'badge b-green';
-        pill.innerHTML = '&#9729; WeyNube Conectado';
-      } else if (pendingCloudSync) {
-        pill.className = 'badge b-amber';
-        pill.innerHTML = '&#9729; Sincronizando WeyNube...';
+        pill.innerHTML = '&#9729; WeyNube Online';
       } else {
-        pill.className = 'badge b-gold';
-        pill.innerHTML = '&#9729; WeyNube Automático';
+        pill.className = 'badge b-red';
+        pill.innerHTML = '&#9729; WeyNube Offline';
       }
     }
 
@@ -2410,6 +2409,9 @@
         return res.json();
       }).then(function (remoteData) {
         cloudConnected = true;
+        pendingCloudSync = false;
+        state.cloud.lastSync = new Date().toLocaleString('es-DO');
+        safeSet(STORAGE_KEY, JSON.stringify(state));
         updateCloudPill();
         var remoteState = (remoteData && remoteData.data) ? remoteData.data : remoteData;
         if (!remoteState || typeof remoteState !== 'object' || !Array.isArray(remoteState.users)) {
@@ -2457,7 +2459,12 @@
       setTimeout(autoSyncWeyNubeTick, 800);
       setInterval(autoSyncWeyNubeTick, 25000);
       window.addEventListener('online', function () {
-        pushStateToWeyNube(false);
+        pullStateFromWeyNube(false);
+      });
+      window.addEventListener('offline', function () {
+        cloudConnected = false;
+        updateCloudPill();
+        if (activeModule === 'configuracion') renderActiveModule();
       });
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden) autoSyncWeyNubeTick();
